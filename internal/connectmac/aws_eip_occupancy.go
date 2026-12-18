@@ -33,7 +33,11 @@ func (s AWSService) acquireMacEIP(ctx context.Context, client AWSClient, plan Ma
 	if err != nil {
 		return nil, err
 	}
-	return s.LockAWSEIP(ctx, key)
+	guard, err := s.LockAWSEIP(ctx, key)
+	if err == nil {
+		s.progress("aws_open phase=eip_lock_acquired region=%s eip_allocation=%s", key.Region, key.AllocationID)
+	}
+	return guard, err
 }
 
 func readMacEIPState(ctx context.Context, client AWSClient, plan MacPlan, state awsEIPOccupancy, status AWSStatus) (awsEIPOccupancy, AWSStatus, error) {
@@ -144,6 +148,7 @@ func (s AWSService) allocateMacHost(ctx context.Context, client AWSClient, plan 
 	if err := guard.save(ctx, awsEIPOccupancy{HostID: hostID}); err != nil {
 		return hostID, fmt.Errorf("host %s allocated; stop and reconcile occupancy: %w", hostID, err)
 	}
+	s.progress("aws_open phase=occupancy_recorded host=%s eip_allocation=%s", hostID, plan.ElasticIPAllocationID)
 	return hostID, nil
 }
 

@@ -164,7 +164,7 @@ func (a App) runAWSProfileCommand(ctx context.Context, cfg Config, command, prof
 			fmt.Fprintln(a.Out, "Preview only. Run again with --confirm to execute AWS creation.")
 			return 0
 		}
-		_, result, err := a.AWSService.Create(ctx, profile)
+		_, result, err := a.awsServiceWithProgress().Create(ctx, profile)
 		if err != nil {
 			fmt.Fprint(a.Err, awsStoppedMessage("aws create", err))
 			return 1
@@ -251,7 +251,7 @@ func (a App) runAWSProfileCommand(ctx context.Context, cfg Config, command, prof
 			fmt.Fprintln(a.Out, "Preview only. Run again with --confirm to launch EC2 on this host.")
 			return 0
 		}
-		_, result, err := a.AWSService.LaunchOnHost(ctx, profile, hostID)
+		_, result, err := a.awsServiceWithProgress().LaunchOnHost(ctx, profile, hostID)
 		if err != nil {
 			fmt.Fprint(a.Err, awsStoppedMessage("aws launch-on-host", err))
 			return 1
@@ -642,7 +642,7 @@ func (a App) runAWSOpen(ctx context.Context, profile Profile, plan MacPlan, conf
 			fmt.Fprintln(a.Err, "a reusable host appeared after the preview; generate a new preview")
 			return 1
 		}
-		_, result, err := a.AWSService.LaunchOnHost(ctx, profile, action.HostID)
+		_, result, err := a.awsServiceWithProgress().LaunchOnHost(ctx, profile, action.HostID)
 		if err != nil {
 			fmt.Fprint(a.Err, awsStoppedMessage("aws launch-on-host", err))
 			return 1
@@ -656,7 +656,7 @@ func (a App) runAWSOpen(ctx context.Context, profile Profile, plan MacPlan, conf
 		fmt.Fprint(a.Out, FormatAWSReadyStatus(plan, readyStatus))
 		return 0
 	case "create":
-		_, result, err := a.AWSService.Create(ctx, profile)
+		_, result, err := a.awsServiceWithProgress().Create(ctx, profile)
 		if err != nil {
 			fmt.Fprint(a.Err, awsStoppedMessage("aws create", err))
 			return 1

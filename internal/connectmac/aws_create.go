@@ -147,6 +147,9 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 		}
 		attemptPlan := plan
 		attemptPlan.SubnetID = attempt.SubnetID
+		s.progress("aws_open phase=allocate_host profile=%s region=%s zone=%s type=%s macos=%s ami=%s usd_per_hour=%g eip_allocation=%s",
+			plan.ProfileName, plan.Region, attempt.AvailabilityZoneID, attempt.InstanceType,
+			attempt.MacOSVersion, attempt.AMI, attempt.USDPerHour, plan.ElasticIPAllocationID)
 		hostID, err := s.allocateMacHost(ctx, client, attemptPlan, attempt, guard)
 		if err != nil {
 			attempt.Status = "failed"
@@ -159,6 +162,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			continue
 		}
 		attempt.Detail = fmt.Sprintf("host=%s", hostID)
+		s.progress("aws_open phase=run_instance host=%s ami=%s subnet=%s", hostID, attempt.AMI, attempt.SubnetID)
 		instanceID, err := client.RunInstance(ctx, attemptPlan, hostID, attempt.InstanceType, attempt.AMI)
 		if err != nil {
 			attempt.Status = "failed"
@@ -166,6 +170,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			attempts = append(attempts, attempt)
 			return MacPlan{}, AWSCreateResult{}, AWSCreateAttemptsError{Attempts: attempts, Stage: "run-instance", HostID: hostID, Cause: fmt.Errorf("dedicated host %s was allocated; stop retrying and fix instance launch: %w", hostID, err)}
 		}
+		s.progress("aws_open phase=instance_started host=%s instance=%s", hostID, instanceID)
 		if err := s.waitInstanceRunning(ctx, client, plan, instanceID); err != nil {
 			attempt.Status = "failed"
 			attempt.Detail = fmt.Sprintf("host=%s instance=%s; %s", hostID, instanceID, err.Error())
@@ -179,6 +184,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			attempts = append(attempts, attempt)
 			return MacPlan{}, AWSCreateResult{}, AWSCreateAttemptsError{Attempts: attempts, Stage: "associate-elastic-ip", HostID: hostID, InstanceID: instanceID, Cause: fmt.Errorf("dedicated host %s and instance %s were created; stop retrying and fix elastic ip association: %w", hostID, instanceID, err)}
 		}
+		s.progress("aws_open phase=eip_associated instance=%s eip_allocation=%s association=%s", instanceID, plan.ElasticIPAllocationID, associationID)
 		attempt.Status = "created"
 		attempt.Detail = fmt.Sprintf("host=%s instance=%s", hostID, instanceID)
 		attempts = append(attempts, attempt)
@@ -343,10 +349,14 @@ func (s AWSService) LaunchOnHost(ctx context.Context, profile Profile, hostID st
 	}
 	attemptPlan := plan
 	attemptPlan.SubnetID = preview.SubnetID
+	s.progress("aws_open phase=reuse_host profile=%s region=%s host=%s zone=%s type=%s ami=%s eip_allocation=%s",
+		plan.ProfileName, plan.Region, preview.HostID, preview.AvailabilityZoneID,
+		preview.InstanceType, preview.AMI, plan.ElasticIPAllocationID)
 	instanceID, err := client.RunInstance(ctx, attemptPlan, preview.HostID, preview.InstanceType, preview.AMI)
 	if err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
 	}
+	s.progress("aws_open phase=instance_started host=%s instance=%s", preview.HostID, instanceID)
 	if err := s.waitInstanceRunning(ctx, client, plan, instanceID); err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
 	}
@@ -354,6 +364,7 @@ func (s AWSService) LaunchOnHost(ctx context.Context, profile Profile, hostID st
 	if err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
 	}
+	s.progress("aws_open phase=eip_associated instance=%s eip_allocation=%s association=%s", instanceID, plan.ElasticIPAllocationID, associationID)
 	return plan, AWSCreateResult{
 		HostID:              preview.HostID,
 		InstanceID:          instanceID,

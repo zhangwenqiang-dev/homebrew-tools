@@ -73,6 +73,13 @@ func (s AWSService) WaitReady(ctx context.Context, profile Profile) (MacPlan, AW
 		}
 		last = status
 		if AWSStatusReady(status) {
+			for _, instance := range status.Instances {
+				if InstanceReady(instance, status.ElasticIP) {
+					s.progress("aws_open phase=ready host=%s instance=%s type=%s ami=%s eip_allocation=%s public_ip=%s association=%s",
+						instance.HostID, instance.InstanceID, instance.InstanceType, instance.ImageID,
+						status.ElasticIP.AllocationID, status.ElasticIP.PublicIP, status.ElasticIP.AssociationID)
+				}
+			}
 			return plan, status, nil
 		}
 		if !time.Now().Before(deadline) {

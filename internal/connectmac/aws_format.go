@@ -203,10 +203,11 @@ func FormatAWSStatus(plan MacPlan, status AWSStatus) string {
 	}
 	fmt.Fprintf(&b, "Instances: %d\n", len(status.Instances))
 	for _, instance := range status.Instances {
-		fmt.Fprintf(&b, "- instance=%s state=%s type=%s host=%s public_ip=%s system_status=%s instance_status=%s ebs_status=%s ready=%t\n",
+		fmt.Fprintf(&b, "- instance=%s state=%s type=%s ami=%s host=%s public_ip=%s system_status=%s instance_status=%s ebs_status=%s ready=%t\n",
 			instance.InstanceID,
 			instance.State,
 			instance.InstanceType,
+			emptyTableValue(instance.ImageID),
 			instance.HostID,
 			instance.PublicIP,
 			emptyStatus(instance.SystemStatus),

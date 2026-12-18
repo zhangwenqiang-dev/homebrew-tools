@@ -59,6 +59,7 @@ type DedicatedHostStatus struct {
 }
 
 type InstanceStatus struct {
+	ImageID             string
 	InstanceID          string
 	State               string
 	InstanceType        string
@@ -542,6 +543,7 @@ func (c RealAWSClient) describeManagedInstances(ctx context.Context, plan MacPla
 		for _, instance := range reservation.Instances {
 			instances = append(instances, InstanceStatus{
 				InstanceID:   aws.ToString(instance.InstanceId),
+				ImageID:      aws.ToString(instance.ImageId),
 				State:        string(instance.State.Name),
 				InstanceType: string(instance.InstanceType),
 				HostID:       aws.ToString(instance.Placement.HostId),
@@ -564,6 +566,7 @@ func (c RealAWSClient) describeInstanceByID(ctx context.Context, instanceID stri
 		for _, instance := range reservation.Instances {
 			return InstanceStatus{
 				InstanceID:   aws.ToString(instance.InstanceId),
+				ImageID:      aws.ToString(instance.ImageId),
 				State:        string(instance.State.Name),
 				InstanceType: string(instance.InstanceType),
 				HostID:       aws.ToString(instance.Placement.HostId),
@@ -587,6 +590,7 @@ func (c RealAWSClient) describeInstancesByName(ctx context.Context, name string)
 		for _, instance := range reservation.Instances {
 			instances = append(instances, InstanceStatus{
 				InstanceID:   aws.ToString(instance.InstanceId),
+				ImageID:      aws.ToString(instance.ImageId),
 				State:        string(instance.State.Name),
 				InstanceType: string(instance.InstanceType),
 				HostID:       aws.ToString(instance.Placement.HostId),
