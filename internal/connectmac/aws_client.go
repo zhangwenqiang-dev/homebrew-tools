@@ -78,6 +78,7 @@ type ElasticIP struct {
 }
 
 type RealAWSClient struct {
+	config        aws.Config
 	ec2           *ec2.Client
 	servicequotas *servicequotas.Client
 	sts           *sts.Client
@@ -95,6 +96,7 @@ func NewRealAWSClient(ctx context.Context, plan MacPlan) (RealAWSClient, error) 
 		return RealAWSClient{}, fmt.Errorf("load aws config: %w", err)
 	}
 	return RealAWSClient{
+		config:        cfg,
 		ec2:           ec2.NewFromConfig(cfg),
 		servicequotas: servicequotas.NewFromConfig(cfg),
 		sts:           sts.NewFromConfig(cfg),

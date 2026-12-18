@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -89,4 +90,27 @@ func TestMacCatalogRefreshKeepsSnapshotOnFailure(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMacCatalogReadOnlyAWS(t *testing.T) {
+	if os.Getenv("CM_TEST_LIVE_MAC_CATALOG") != "1" {
+		t.Skip("live AWS read-only check is opt-in")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	snapshot, err := fetchMacCatalog(ctx, macCatalogSource{Profile: os.Getenv("AWS_PROFILE"), Region: "us-west-2"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.PricingError != "" {
+		t.Fatal(snapshot.PricingError)
+	}
+	t.Logf("Oregon catalog: %d official AMIs, %d offered host families", len(snapshot.Images), len(snapshot.Hosts))
+	for _, host := range snapshot.Hosts {
+		t.Logf("%s zones=%v minimum=%q USD/hour=%g", host.InstanceType, host.ZoneIDs, host.MinVersion, host.USDPerHour)
+		if host.InstanceType == "mac2.metal" && host.USDPerHour > 0 {
+			return
+		}
+	}
+	t.Fatal("Oregon mac2 Dedicated Host has no price")
 }

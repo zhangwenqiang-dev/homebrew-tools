@@ -27,10 +27,20 @@ type macCatalogImage struct {
 	CreatedAt    string `json:"created_at"`
 }
 
+type macCatalogHost struct {
+	InstanceType string   `json:"instance_type"`
+	ZoneIDs      []string `json:"zone_ids"`
+	Architecture string   `json:"architecture"`
+	MinVersion   string   `json:"min_version,omitempty"`
+	USDPerHour   float64  `json:"usd_per_hour,omitempty"`
+}
+
 type macCatalogSnapshot struct {
-	Account     string            `json:"account"`
-	RefreshedAt string            `json:"refreshed_at"`
-	Images      []macCatalogImage `json:"images"`
+	Hosts        []macCatalogHost  `json:"hosts"`
+	PricingError string            `json:"pricing_error,omitempty"`
+	Account      string            `json:"account"`
+	RefreshedAt  string            `json:"refreshed_at"`
+	Images       []macCatalogImage `json:"images"`
 }
 
 var macImageVersion = regexp.MustCompile(`^amzn-ec2-macos-([0-9]+(?:\.[0-9]+){1,2})-`)
@@ -113,5 +123,93 @@ func fetchMacCatalog(ctx context.Context, source macCatalogSource, now time.Time
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return macCatalogSnapshot{Account: identity.Account, RefreshedAt: now.UTC().Format(time.RFC3339), Images: images}, nil
+	hosts, err := client.macCatalogHostOfferings(ctx)
+	if err != nil {
+		return macCatalogSnapshot{}, err
+	}
+	prices, priceErr := fetchMacHostPrices(ctx, client.config, source.Region)
+	snapshot := macCatalogSnapshot{Account: identity.Account, RefreshedAt: now.UTC().Format(time.RFC3339), Images: images, Hosts: hosts}
+	if priceErr != nil {
+		snapshot.PricingError = priceErr.Error()
+	}
+	for i := range snapshot.Hosts {
+		snapshot.Hosts[i].USDPerHour = prices[snapshot.Hosts[i].InstanceType]
+	}
+	return snapshot, nil
+}
+
+// These lower bounds come from AWS EC2 Mac instance details and AMI release
+// notes. A newly offered family without a documented minimum is display-only.
+var macMinimumVersionByType = map[string]string{
+	"mac1.metal": "11.0", "mac2.metal": "11.0", "mac2-m1ultra.metal": "13.0",
+	"mac2-m2.metal": "13.2", "mac2-m2pro.metal": "13.2",
+	"mac-m4.metal": "15.6", "mac-m4pro.metal": "15.6",
+}
+
+func (h macCatalogHost) supports(image macCatalogImage) bool {
+	return h.MinVersion != "" && image.Architecture == h.Architecture &&
+		compareMacImageVersions(image.Version, h.MinVersion) >= 0 &&
+		(h.Architecture != "x86_64_mac" || compareMacImageVersions(image.Version, "26.0") < 0)
+}
+
+func (c RealAWSClient) macCatalogHostOfferings(ctx context.Context) ([]macCatalogHost, error) {
+	var types []string
+	for instanceType := range SupportedMacInstanceTypes {
+		types = append(types, instanceType)
+	}
+	pages := ec2.NewDescribeInstanceTypeOfferingsPaginator(c.ec2, &ec2.DescribeInstanceTypeOfferingsInput{
+		LocationType: ec2types.LocationTypeAvailabilityZoneId,
+		Filters:      []ec2types.Filter{{Name: aws.String("instance-type"), Values: types}},
+	})
+	zones := make(map[string][]string)
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("describe Mac host offerings: %w", err)
+		}
+		for _, entry := range page.InstanceTypeOfferings {
+			instanceType, zone := string(entry.InstanceType), aws.ToString(entry.Location)
+			if SupportedMacInstanceTypes[instanceType] && zone != "" {
+				zones[instanceType] = append(zones[instanceType], zone)
+			}
+		}
+	}
+	slices.Sort(types)
+	hosts := make([]macCatalogHost, 0, len(zones))
+	for _, instanceType := range types {
+		if len(zones[instanceType]) == 0 {
+			continue
+		}
+		architecture := "arm64_mac"
+		if IsIntelMacInstanceType(instanceType) {
+			architecture = "x86_64_mac"
+		}
+		slices.Sort(zones[instanceType])
+		hosts = append(hosts, macCatalogHost{
+			InstanceType: instanceType, ZoneIDs: slices.Compact(zones[instanceType]),
+			Architecture: architecture, MinVersion: macMinimumVersionByType[instanceType],
+		})
+	}
+	return hosts, nil
+}
+
+func (c RealAWSClient) verifyMacCatalogAMI(ctx context.Context, candidate AWSCreateAttempt) error {
+	result, err := c.ec2.DescribeImages(ctx, &ec2.DescribeImagesInput{
+		Owners: []string{"amazon"}, ImageIds: []string{candidate.AMI},
+	})
+	if err != nil {
+		return fmt.Errorf("verify preview AMI %s: %w", candidate.AMI, err)
+	}
+	if len(result.Images) == 1 {
+		image, ok := macCatalogImageFromEC2(result.Images[0], time.Now())
+		architecture := "arm64_mac"
+		if IsIntelMacInstanceType(candidate.InstanceType) {
+			architecture = "x86_64_mac"
+		}
+		host := macCatalogHost{Architecture: architecture, MinVersion: macMinimumVersionByType[candidate.InstanceType]}
+		if ok && image.Version == candidate.MacOSVersion && host.supports(image) {
+			return nil
+		}
+	}
+	return fmt.Errorf("preview AMI %s is no longer available or compatible; generate a new preview", candidate.AMI)
 }
