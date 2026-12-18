@@ -524,7 +524,11 @@
     .auth-card { border: 1px solid #dfe5ee; border-radius: 14px; padding: 24px; }
     @media (max-width: 980px) {
       .sidebar.nav { flex-basis: auto; width: 100%; flex-direction: row; overflow-x: auto; }
-      .nav-btn { flex: 1 0 130px; }
+      .sidebar .nav-btn {
+        flex: 1 0 130px;
+        justify-content: center;
+        text-align: center;
+      }
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
