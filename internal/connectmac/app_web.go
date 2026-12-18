@@ -166,6 +166,13 @@ func (a App) runWeb(ctx context.Context, configPath string, args []string) int {
 	}
 	actualAddr := listener.Addr().String()
 	server := &http.Server{Addr: actualAddr, Handler: handler}
+	catalogCtx, cancelCatalog := context.WithCancel(ctx)
+	defer cancelCatalog()
+	catalogDone := make(chan struct{})
+	go func() {
+		defer close(catalogDone)
+		a.runMacCatalogWorker(catalogCtx)
+	}()
 	worker := a.WebReminderWorker
 	if worker == nil {
 		worker = func(ctx context.Context) { a.runReleaseReminderWorker(ctx, configPath) }
@@ -200,9 +207,13 @@ func (a App) runWeb(ctx context.Context, configPath string, args []string) int {
 		serveErr = <-serveResult
 	}
 	cancelWorker()
+	cancelCatalog()
 	workerTimeout := webShutdownTimeout(a.WebWorkerShutdownTimeout)
 	if !waitForWebWorker(workerDone, workerTimeout) {
 		fmt.Fprintf(a.Err, "warning: reminder worker did not stop within %s\n", workerTimeout)
+	}
+	if !waitForWebWorker(catalogDone, workerTimeout) {
+		fmt.Fprintf(a.Err, "warning: Mac AMI catalog worker did not stop within %s\n", workerTimeout)
 	}
 	if serveErr != nil && serveErr != http.ErrServerClosed {
 		fmt.Fprintf(a.Err, "web server failed: %v\n", serveErr)
@@ -726,6 +737,7 @@ func (a App) newWebHandler(configPath string) http.Handler {
 	mux.HandleFunc("/api/release-reminder/extend", a.requireWebRole(a.webReleaseReminderExtendHandler(), "operator", "admin"))
 	mux.HandleFunc("/api/release-reminder/auto-release", a.requireWebRole(a.webReleaseReminderAutoReleaseHandler(configPath), "viewer", "operator", "admin"))
 	mux.HandleFunc("/api/release-reminder/cleanup", a.requireWebRole(a.webReleaseReminderCleanupHandler(), "admin"))
+	mux.HandleFunc("/api/aws/mac-catalog", a.requireWebRole(a.webMacCatalogHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profiles", a.requireWebRole(a.webManagedProfilesHandler(), "viewer", "operator", "admin"))
 	mux.HandleFunc("/api/managed-profile/save", a.requireWebRole(a.webManagedProfileSaveHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profile/status", a.requireWebRole(a.webManagedProfileStatusHandler(), "admin"))
@@ -834,6 +846,7 @@ func isRemoteUserAPIPath(path string) bool {
 		path == "/api/profile-owners" ||
 		strings.HasPrefix(path, "/api/profile-owner/") ||
 		path == "/api/managed-profiles" ||
+		path == "/api/aws/mac-catalog" ||
 		strings.HasPrefix(path, "/api/managed-profile/") ||
 		path == "/api/release-reminders" ||
 		path == "/api/release-reminder/auto-release" ||
