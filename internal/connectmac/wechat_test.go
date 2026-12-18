@@ -187,15 +187,20 @@ func TestRedactWechatWebhookURL(t *testing.T) {
 	}
 }
 
-func TestWechatOpenMarkdownIncludesMacOSVersion(t *testing.T) {
+func TestWechatOpenMarkdownIncludesVersionCompatibility(t *testing.T) {
 	notifier := WechatNotifier{}
-	if got := notifier.markdown(WechatNotification{Event: "open", MacOSVersion: "27.2.1"}); !strings.Contains(got, "macOS 版本：27.2.1") {
-		t.Fatalf("missing macOS version: %q", got)
+	for _, tc := range []struct{ version, macOS, xcode string }{
+		{"27.2.1", "27.2.1", "27.3"},
+		{"15.8.3", "15.8.3", "26.3"},
+		{"", "未能识别", "未能确定"},
+		{"28.0", "28.0", "未能确定"},
+	} {
+		got := notifier.markdown(WechatNotification{Event: "open", MacOSVersion: tc.version})
+		if !strings.Contains(got, "macOS 版本："+tc.macOS+"\n> 最高兼容 Xcode："+tc.xcode) {
+			t.Errorf("incorrect compatibility for %q: %q", tc.version, got)
+		}
 	}
-	if got := notifier.markdown(WechatNotification{Event: "open"}); !strings.Contains(got, "macOS 版本：未能识别") {
-		t.Fatalf("missing version fallback: %q", got)
-	}
-	if got := notifier.markdown(WechatNotification{Event: "release", MacOSVersion: "27.2.1"}); strings.Contains(got, "macOS 版本") {
-		t.Fatalf("unexpected macOS version in release message: %q", got)
+	if got := notifier.markdown(WechatNotification{Event: "release", MacOSVersion: "27.2.1"}); strings.Contains(got, "macOS 版本") || strings.Contains(got, "最高兼容 Xcode") {
+		t.Fatalf("unexpected version fields in release message: %q", got)
 	}
 }

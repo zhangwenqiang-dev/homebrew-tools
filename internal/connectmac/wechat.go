@@ -116,11 +116,16 @@ func (n WechatNotifier) markdown(notification WechatNotification) string {
 		writeWechatField(&b, "Host 架构类型", notification.HostArchitecture)
 	}
 	if notification.Event == "open" {
-		version := notification.MacOSVersion
-		if strings.TrimSpace(version) == "" {
+		version := strings.TrimSpace(notification.MacOSVersion)
+		xcode := maxXcodeForMacOS(version)
+		if version == "" {
 			version = "未能识别"
 		}
+		if xcode == "" {
+			xcode = "未能确定"
+		}
 		writeWechatField(&b, "macOS 版本", version)
+		writeWechatField(&b, "最高兼容 Xcode", xcode)
 	}
 	writeWechatField(&b, "Host 创建时间", formatBeijingDisplayTime(notification.HostCreatedAt))
 	writeWechatField(&b, "释放提醒时间", formatBeijingDisplayTime(notification.DueAt))
