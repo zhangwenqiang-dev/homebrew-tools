@@ -213,3 +213,41 @@ func (c RealAWSClient) verifyMacCatalogAMI(ctx context.Context, candidate AWSCre
 	}
 	return fmt.Errorf("preview AMI %s is no longer available or compatible; generate a new preview", candidate.AMI)
 }
+
+// readyMacOSVersion resolves the AMI of the instance actually bound to the
+// profile EIP. The profile or catalog's preferred image can change after launch.
+func (s AWSService) readyMacOSVersion(ctx context.Context, plan MacPlan, status AWSStatus) string {
+	for _, instance := range status.Instances {
+		if instance.ImageID == "" || !InstanceReady(instance, status.ElasticIP) {
+			continue
+		}
+		lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		client, err := s.client(lookupCtx, plan)
+		if err != nil {
+			return ""
+		}
+		lookup, ok := client.(interface {
+			macOSVersionForAMI(context.Context, string) string
+		})
+		if !ok {
+			return ""
+		}
+		return lookup.macOSVersionForAMI(lookupCtx, instance.ImageID)
+	}
+	return ""
+}
+
+func (c RealAWSClient) macOSVersionForAMI(ctx context.Context, imageID string) string {
+	result, err := c.ec2.DescribeImages(ctx, &ec2.DescribeImagesInput{
+		Owners: []string{"amazon"}, ImageIds: []string{imageID}, IncludeDeprecated: aws.Bool(true),
+	})
+	if err != nil || len(result.Images) != 1 || aws.ToString(result.Images[0].ImageId) != imageID {
+		return ""
+	}
+	version := macImageVersion.FindStringSubmatch(aws.ToString(result.Images[0].Name))
+	if len(version) == 2 {
+		return version[1]
+	}
+	return ""
+}

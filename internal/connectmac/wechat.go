@@ -30,6 +30,7 @@ type WechatNotifier struct {
 }
 
 type WechatNotification struct {
+	MacOSVersion     string
 	Event            string
 	AppleEmail       string
 	Owner            string
@@ -113,6 +114,13 @@ func (n WechatNotifier) markdown(notification WechatNotification) string {
 	writeWechatField(&b, "Host", notification.HostID)
 	if notification.Event == "open" || notification.Event == "auto-release-success" {
 		writeWechatField(&b, "Host 架构类型", notification.HostArchitecture)
+	}
+	if notification.Event == "open" {
+		version := notification.MacOSVersion
+		if strings.TrimSpace(version) == "" {
+			version = "未能识别"
+		}
+		writeWechatField(&b, "macOS 版本", version)
 	}
 	writeWechatField(&b, "Host 创建时间", formatBeijingDisplayTime(notification.HostCreatedAt))
 	writeWechatField(&b, "释放提醒时间", formatBeijingDisplayTime(notification.DueAt))

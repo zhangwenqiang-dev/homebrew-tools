@@ -186,3 +186,16 @@ func TestRedactWechatWebhookURL(t *testing.T) {
 		t.Fatalf("redacted = %s", got)
 	}
 }
+
+func TestWechatOpenMarkdownIncludesMacOSVersion(t *testing.T) {
+	notifier := WechatNotifier{}
+	if got := notifier.markdown(WechatNotification{Event: "open", MacOSVersion: "27.2.1"}); !strings.Contains(got, "macOS 版本：27.2.1") {
+		t.Fatalf("missing macOS version: %q", got)
+	}
+	if got := notifier.markdown(WechatNotification{Event: "open"}); !strings.Contains(got, "macOS 版本：未能识别") {
+		t.Fatalf("missing version fallback: %q", got)
+	}
+	if got := notifier.markdown(WechatNotification{Event: "release", MacOSVersion: "27.2.1"}); strings.Contains(got, "macOS 版本") {
+		t.Fatalf("unexpected macOS version in release message: %q", got)
+	}
+}

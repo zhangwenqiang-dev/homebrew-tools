@@ -149,7 +149,7 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 		}
 		return a.notifyFinalizedWebAWSLifecycle(current, profile, ReleaseReminder{})
 	}
-	_, status, err := a.AWSService.StatusWithOptions(ctx, profile, AWSStatusOptions{IncludeTerminal: false})
+	plan, status, err := a.AWSService.StatusWithOptions(ctx, profile, AWSStatusOptions{IncludeTerminal: false})
 	if err != nil {
 		return a.recordWebAWSLifecycleRetry(job.ID, fmt.Errorf("aws status failed: %w", err))
 	}
@@ -168,10 +168,14 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 	}
 
 	var reminder ReleaseReminder
+	var macOSVersion string
 	if current.LifecycleState != JobLifecycleFinalized {
 		switch current.Type {
 		case "aws-open":
 			reminder, err = a.finalizeWebAWSOpen(profile, current.LifecycleOwnerEmail, status)
+			if err == nil {
+				macOSVersion = a.AWSService.readyMacOSVersion(ctx, plan, status)
+			}
 		case "aws-destroy":
 			reminder, err = a.finalizeWebAWSDestroy(profile)
 		}
@@ -184,6 +188,7 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 		current, err = a.JobManager.Update(job.ID, func(latest Job) (Job, error) {
 			if latest.LifecycleState != JobLifecycleFinalized {
 				latest.LifecycleState = JobLifecycleFinalized
+				latest.LifecycleMacOSVersion = macOSVersion
 				latest.LifecycleFinalizedAt = time.Now()
 				latest.LifecycleEventRecordedAt = latest.LifecycleFinalizedAt
 				latest.LifecycleError = ""
@@ -613,6 +618,7 @@ func (a App) notifyWebAWSLifecycleObserved(job Job, event string, reminder Relea
 	}
 	notification := WechatNotification{
 		Event:            event,
+		MacOSVersion:     job.LifecycleMacOSVersion,
 		AppleEmail:       reminder.AppleEmail,
 		Owner:            displayNameEmail(reminder.OwnerName, reminder.OwnerEmail),
 		Operator:         operator,

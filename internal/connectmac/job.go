@@ -99,6 +99,7 @@ type Job struct {
 	CleanupPaths                     []string          `json:"cleanup_paths,omitempty"`
 	CompletedBy                      int               `json:"completed_by,omitempty"`
 	RunnerToken                      string            `json:"runner_token,omitempty"`
+	LifecycleMacOSVersion            string            `json:"lifecycle_macos_version,omitempty"`
 	LifecycleOwnerEmail              string            `json:"lifecycle_owner_email,omitempty"`
 	LifecycleState                   JobLifecycleState `json:"lifecycle_state,omitempty"`
 	LifecycleFinalizedAt             time.Time         `json:"lifecycle_finalized_at,omitempty"`

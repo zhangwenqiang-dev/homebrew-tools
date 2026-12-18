@@ -114,3 +114,29 @@ func TestMacCatalogReadOnlyAWS(t *testing.T) {
 	}
 	t.Fatal("Oregon mac2 Dedicated Host has no price")
 }
+
+type readyMacAMITestClient struct {
+	AWSClient
+	lookedUp string
+}
+
+func (c *readyMacAMITestClient) macOSVersionForAMI(_ context.Context, imageID string) string {
+	c.lookedUp = imageID
+	return "27.2.1"
+}
+
+func TestReadyMacOSVersionUsesEIPBoundInstanceAMI(t *testing.T) {
+	client := &readyMacAMITestClient{}
+	service := AWSService{NewClient: func(context.Context, MacPlan) (AWSClient, error) { return client, nil }}
+	status := AWSStatus{
+		ElasticIP: ElasticIP{InstanceID: "i-bound"},
+		Instances: []InstanceStatus{
+			{InstanceID: "i-other", ImageID: "ami-other", State: "running", SystemStatus: "ok", InstanceStatusCheck: "ok"},
+			{InstanceID: "i-bound", ImageID: "ami-actual", State: "running", SystemStatus: "ok", InstanceStatusCheck: "ok"},
+		},
+	}
+	version := service.readyMacOSVersion(context.Background(), MacPlan{SelectedAMI: "ami-preview"}, status)
+	if version != "27.2.1" || client.lookedUp != "ami-actual" {
+		t.Fatalf("version = %q, AMI queried = %q", version, client.lookedUp)
+	}
+}

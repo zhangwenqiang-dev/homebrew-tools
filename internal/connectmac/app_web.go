@@ -2374,7 +2374,9 @@ func (a App) upsertReleaseReminderAfterOpen(ctx context.Context, profile Profile
 	hostID := ""
 	hostArchitecture := ""
 	hostCreatedAt := now.Format(time.RFC3339)
-	if _, status, err := a.AWSService.StatusWithOptions(ctx, profile, AWSStatusOptions{IncludeTerminal: false}); err == nil {
+	var macOSVersion string
+	if plan, status, err := a.AWSService.StatusWithOptions(ctx, profile, AWSStatusOptions{IncludeTerminal: false}); err == nil {
+		macOSVersion = a.AWSService.readyMacOSVersion(ctx, plan, status)
 		for _, host := range status.Hosts {
 			if host.HostID == "" || strings.EqualFold(host.State, "released") {
 				continue
@@ -2407,7 +2409,7 @@ func (a App) upsertReleaseReminderAfterOpen(ctx context.Context, profile Profile
 		if err := a.persistReleaseReminderOwner(profile, reminder, owner); err != nil {
 			return err
 		}
-		a.notifyReleaseReminder("open", reminder, owner.Name, "Mac 打开确认成功")
+		a.notifyReleaseReminderWithDelivery("open", reminder, owner.Name, "Mac 打开确认成功", wechatDeliveryContext{Attempt: 1, MacOSVersion: macOSVersion})
 		return nil
 	}
 	reminder := newActiveReleaseReminder(
@@ -2440,7 +2442,7 @@ func (a App) upsertReleaseReminderAfterOpen(ctx context.Context, profile Profile
 	if err := a.persistReleaseReminderOwner(profile, reminder, owner); err != nil {
 		return err
 	}
-	a.notifyReleaseReminder("open", reminder, owner.Name, "Mac 打开确认成功")
+	a.notifyReleaseReminderWithDelivery("open", reminder, owner.Name, "Mac 打开确认成功", wechatDeliveryContext{Attempt: 1, MacOSVersion: macOSVersion})
 	return nil
 }
 
@@ -2548,6 +2550,7 @@ func (a App) notifyReleaseReminderWithDelivery(event string, reminder ReleaseRem
 	}
 	notification := WechatNotification{
 		Event:            event,
+		MacOSVersion:     context.MacOSVersion,
 		AppleEmail:       reminder.AppleEmail,
 		Owner:            displayNameEmail(reminder.OwnerName, reminder.OwnerEmail),
 		Operator:         operator,
@@ -2564,18 +2567,19 @@ func (a App) notifyReleaseReminderWithDelivery(event string, reminder ReleaseRem
 }
 
 type wechatDeliveryContext struct {
-	RequestID   string
-	JobID       string
-	Profile     string
-	AppleEmail  string
-	Source      string
-	Actor       AuditActor
-	Event       string
-	DeliveryKey string
-	Attempt     int
-	Retrying    bool
-	RetryError  string
-	CycleID     string
+	MacOSVersion string
+	RequestID    string
+	JobID        string
+	Profile      string
+	AppleEmail   string
+	Source       string
+	Actor        AuditActor
+	Event        string
+	DeliveryKey  string
+	Attempt      int
+	Retrying     bool
+	RetryError   string
+	CycleID      string
 }
 
 func (a App) deliverWechatNotification(context wechatDeliveryContext, send func() (WechatNotifyResult, error)) error {
