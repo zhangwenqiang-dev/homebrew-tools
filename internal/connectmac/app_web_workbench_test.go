@@ -280,7 +280,7 @@ func TestWebWorkbenchAccessibility(t *testing.T) {
 		`aria-label="Profile 状态筛选"`,
 		`aria-label="搜索 Profile、Apple 邮箱或 Region"`,
 		`id="localAgentStatus" class="local-agent-status" aria-live="polite"`,
-		`id="assignMemberSelect" class="inline-select" aria-label="确认打开负责人"`,
+		`id="assignMemberSelect" class="inline-select form-select form-select-sm" aria-label="确认打开负责人"`,
 		`id="syncPushLocalPath" aria-label="上传本机路径"`,
 		`id="syncPushRemotePath" aria-label="上传远程目录"`,
 		`id="syncPullRemotePath" aria-label="下载远程路径"`,
@@ -370,8 +370,8 @@ func TestWebWorkbenchAccessibility(t *testing.T) {
 		`$("terminalBtn").addEventListener("click", guardWorkbenchAction("terminalBtn", () => {`,
 		`$("vncBtn").addEventListener("click", guardWorkbenchAction("vncBtn", () => startTunnel(state.selected)));`,
 		`$("eventsBtn").addEventListener("click", guardWorkbenchAction("eventsBtn", () => loadEvents(true, !!state.eventCursor)));`,
-		`id="runAWSConfirmBtn" class="primary" data-dialog-initial-focus disabled`,
-		`id="authSubmitBtn" class="primary" disabled`,
+		`id="runAWSConfirmBtn" class="primary btn btn-sm btn-primary" data-dialog-initial-focus disabled`,
+		`id="authSubmitBtn" class="primary btn btn-sm btn-primary" disabled`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("workbench guarded binding or native form disable contract is missing %q", want)

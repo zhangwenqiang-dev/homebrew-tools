@@ -110,3 +110,98 @@
   .cm-catalog-table td { display: table-cell; width: auto; }
   .cm-catalog-table td::before { content: none; }
 }
+
+.cm-admin-view .cm-catalog-search {
+  width: min(100%, 23rem);
+}
+
+#macCatalogStatus:not(:empty) {
+  margin-bottom: 1rem !important;
+}
+
+/* Keep the existing dialog focus and state management, with Bootstrap surfaces. */
+.picker-card.modal-content {
+  --bs-modal-bg: var(--bs-body-bg);
+  --bs-modal-border-color: var(--bs-border-color);
+  --bs-modal-border-radius: var(--bs-border-radius-lg);
+  --bs-modal-header-border-color: var(--bs-border-color);
+  --bs-modal-footer-border-color: var(--bs-border-color);
+  --bs-modal-padding: 1rem;
+  position: relative;
+  display: grid;
+  border-color: var(--bs-modal-border-color);
+  border-radius: var(--bs-modal-border-radius);
+}
+
+.picker-card .modal-header,
+.picker-card .modal-footer {
+  padding: .75rem 1rem;
+}
+
+.picker-card .modal-title {
+  font-size: var(--bs-modal-title-font-size, 1rem);
+}
+
+.picker-card .modal-footer {
+  gap: .5rem;
+  background-color: var(--bs-tertiary-bg);
+}
+
+.picker-card .modal-footer > * {
+  margin: 0;
+}
+
+.profile-form-grid.modal-body {
+  padding: var(--bs-modal-padding);
+  gap: .75rem;
+}
+
+.profile-form-grid.modal-body .form-check,
+.settings-form .form-check {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-left: 0;
+}
+
+.profile-form-grid.modal-body .form-check-input,
+.settings-form .form-check-input {
+  float: none;
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  padding: 0;
+}
+
+.auth-card .form-control,
+.picker-card .form-control,
+.picker-card .form-select,
+.settings-form .form-select,
+.account-form .form-control,
+.sync-panel .form-control {
+  min-width: 0;
+  width: 100%;
+}
+
+.cm-admin-view .btn-outline-danger,
+.picker-card .btn-outline-danger {
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+  --bs-btn-border-color: var(--bs-danger-border-subtle);
+}
+
+.cm-admin-view .technical-details,
+.cm-admin-view .sync-panel,
+.cm-admin-view .sync-history-item,
+.cm-admin-view .account-section {
+  border-color: var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+}
+
+.cm-admin-view .technical-details > summary {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.cm-admin-view .workbench-actions .btn {
+  justify-content: center;
+}

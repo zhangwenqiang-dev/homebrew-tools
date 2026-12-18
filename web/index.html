@@ -187,8 +187,8 @@
       white-space: nowrap;
     }
     button:hover { border-color: #9aa8bd; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.danger { background: var(--danger-quiet); border-color: #fecdca; color: var(--danger); }
+    button.primary:not(.btn) { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger:not(.btn) { background: var(--danger-quiet); border-color: #fecdca; color: var(--danger); }
     button:disabled { opacity: .55; cursor: default; }
     .local-agent-status { font-size: 12px; color: var(--muted); }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -301,7 +301,7 @@
     .member-profile-options { display: flex; flex-wrap: wrap; gap: 8px; }
     .member-profile-options label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
     .member-profile-options input { width: auto; min-height: auto; }
-    .profile-admin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
+    .profile-admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: 1rem clamp(1rem, 2vw, 1.5rem); }
     .profile-admin-list { display: grid; gap: 8px; }
     .profile-admin-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
     .profile-access { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -485,7 +485,6 @@
       .auto-release-strip { align-items: stretch; flex-direction: column; }
       .auto-release-actions { width: 100%; }
       .auto-release-actions button { width: 100%; }
-      .profile-admin { grid-template-columns: 1fr; padding: 8px; }
       .profile-form-grid, .settings-form, .account-form { grid-template-columns: 1fr; }
     }
     /* Bootstrap 5.3 visual layer: keep the existing behavior, sharpen the workspace hierarchy. */
@@ -507,8 +506,8 @@
     input:focus, select:focus { border-color: #86aefb; box-shadow: 0 0 0 3px rgba(36, 107, 254, .12); }
     button { transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease, transform .15s ease; }
     button:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(16, 24, 40, .10); transform: translateY(-1px); }
-    button.primary { background: #246bfe; border-color: #246bfe; box-shadow: 0 3px 8px rgba(36, 107, 254, .20); }
-    button.danger { background: #fff1f0; border-color: #f6b9b5; }
+    button.primary:not(.btn) { background: #246bfe; border-color: #246bfe; box-shadow: 0 3px 8px rgba(36, 107, 254, .20); }
+    button.danger:not(.btn) { background: #fff1f0; border-color: #f6b9b5; }
     table { background: #fff; }
     th { padding: 12px 14px; background: #f8fafc; color: #526174; border-bottom-color: #dfe5ee; }
     td { padding: 13px 14px; }
@@ -547,111 +546,111 @@
     </div>
   </div>
   <div id="localPickerLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="localPickerTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="localPickerTitle">选择本机目录</h2>
-        <button id="localPickerCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="localPickerTitle" class="modal-title">选择本机目录</h2>
+        <button id="localPickerCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div id="localPickerPath" class="picker-path">常用位置</div>
       <div id="localPickerList" class="picker-list"></div>
-      <div class="picker-actions">
-        <button id="localPickerUpBtn">上一级</button>
-        <button id="localPickerSelectBtn" class="primary">选择当前目录</button>
+      <div class="picker-actions modal-footer">
+        <button id="localPickerUpBtn" class="btn btn-sm btn-outline-secondary">上一级</button>
+        <button id="localPickerSelectBtn" class="primary btn btn-sm btn-primary">选择当前目录</button>
       </div>
     </div>
   </div>
   <div id="localAgentRepairLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="localAgentRepairTitle" aria-describedby="localAgentRepairDescription">
-    <div class="picker-card local-agent-repair-card">
-      <div class="section-head">
-        <h2 id="localAgentRepairTitle">修复本机代理</h2>
-        <button id="localAgentRepairCloseBtn">关闭</button>
+    <div class="picker-card modal-content local-agent-repair-card">
+      <div class="section-head modal-header">
+        <h2 id="localAgentRepairTitle" class="modal-title">修复本机代理</h2>
+        <button id="localAgentRepairCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <p id="localAgentRepairDescription" class="picker-path">在本机终端逐条运行以下命令，然后重新检测。浏览器不会自动执行需要本机权限的安装操作。</p>
       <pre id="localAgentRepairCommands" class="local-agent-repair-commands">cm local-agent install
 cm local-agent start</pre>
       <div id="localAgentRepairStatus" class="status-line" aria-live="polite">等待重新检测。</div>
-      <div class="picker-actions">
-        <button id="copyLocalAgentCommandsBtn">复制命令</button>
-        <button id="recheckLocalAgentBtn" class="primary" data-dialog-initial-focus>重新检测</button>
+      <div class="picker-actions modal-footer">
+        <button id="copyLocalAgentCommandsBtn" class="btn btn-sm btn-outline-secondary">复制命令</button>
+        <button id="recheckLocalAgentBtn" class="primary btn btn-sm btn-primary" data-dialog-initial-focus>重新检测</button>
       </div>
     </div>
   </div>
   <div id="memberProfileLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="memberProfileTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="memberProfileTitle">配置</h2>
-        <button id="memberProfileCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="memberProfileTitle" class="modal-title">配置</h2>
+        <button id="memberProfileCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div id="memberProfileMember" class="picker-path"></div>
       <div class="row-actions">
-        <button id="selectAllMemberProfilesBtn">全选</button>
-        <button id="clearMemberProfilesBtn">清空</button>
+        <button id="selectAllMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">全选</button>
+        <button id="clearMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">清空</button>
       </div>
       <div id="memberProfileOptions" class="picker-list member-profile-options"></div>
-      <div class="picker-actions">
-        <button id="cancelMemberProfilesBtn">取消</button>
-        <button id="saveMemberProfilesBtn" class="primary">保存</button>
+      <div class="picker-actions modal-footer">
+        <button id="cancelMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="saveMemberProfilesBtn" class="primary btn btn-sm btn-primary">保存</button>
       </div>
     </div>
   </div>
   <div id="memberPasswordLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="memberPasswordTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="memberPasswordTitle">修改成员密码</h2>
-        <button id="memberPasswordCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="memberPasswordTitle" class="modal-title">修改成员密码</h2>
+        <button id="memberPasswordCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div id="memberPasswordMember" class="picker-path"></div>
-      <div class="profile-form-grid">
-        <label class="wide">新密码<input id="memberNewPassword" type="password" placeholder="至少 8 位"></label>
-        <label class="wide">确认新密码<input id="memberConfirmPassword" type="password" placeholder="再次输入新密码"></label>
+      <div class="profile-form-grid modal-body">
+        <label class="wide">新密码<input id="memberNewPassword" type="password" placeholder="至少 8 位" class="form-control form-control-sm"></label>
+        <label class="wide">确认新密码<input id="memberConfirmPassword" type="password" placeholder="再次输入新密码" class="form-control form-control-sm"></label>
       </div>
-      <div class="picker-actions">
-        <button id="cancelMemberPasswordBtn">取消</button>
-        <button id="saveMemberPasswordBtn" class="primary">保存密码</button>
+      <div class="picker-actions modal-footer">
+        <button id="cancelMemberPasswordBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="saveMemberPasswordBtn" class="primary btn btn-sm btn-primary">保存密码</button>
       </div>
     </div>
   </div>
   <div id="ownPasswordLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="ownPasswordTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="ownPasswordTitle">修改密码</h2>
-        <button id="ownPasswordCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="ownPasswordTitle" class="modal-title">修改密码</h2>
+        <button id="ownPasswordCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
-      <div class="profile-form-grid">
-        <label class="wide">当前密码<input id="userCurrentPassword" type="password" placeholder="当前密码"></label>
-        <label class="wide">新密码<input id="userNewPassword" type="password" placeholder="至少 8 位"></label>
-        <label class="wide">确认新密码<input id="userConfirmPassword" type="password" placeholder="再次输入新密码"></label>
+      <div class="profile-form-grid modal-body">
+        <label class="wide">当前密码<input id="userCurrentPassword" type="password" placeholder="当前密码" class="form-control form-control-sm"></label>
+        <label class="wide">新密码<input id="userNewPassword" type="password" placeholder="至少 8 位" class="form-control form-control-sm"></label>
+        <label class="wide">确认新密码<input id="userConfirmPassword" type="password" placeholder="再次输入新密码" class="form-control form-control-sm"></label>
       </div>
-      <div class="picker-actions">
-        <button id="cancelOwnPasswordBtn">取消</button>
-        <button id="changeOwnPasswordBtn" class="primary">保存新密码</button>
+      <div class="picker-actions modal-footer">
+        <button id="cancelOwnPasswordBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="changeOwnPasswordBtn" class="primary btn btn-sm btn-primary">保存新密码</button>
       </div>
     </div>
   </div>
   <div id="apiTokenLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="apiTokenTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="apiTokenTitle">访问令牌</h2>
-        <button id="apiTokenCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="apiTokenTitle" class="modal-title">访问令牌</h2>
+        <button id="apiTokenCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div id="apiTokenMember" class="picker-path"></div>
       <div class="output">
         <div class="status-line">令牌只显示这一次，请保存到本机配置。</div>
         <pre id="apiTokenOutput"></pre>
       </div>
-      <div class="picker-actions">
-        <button id="copyAPITokenBtn">复制</button>
-        <button id="regenerateAPITokenBtn">重新生成</button>
-        <button id="deleteAPITokenBtn" class="danger">删除令牌</button>
-        <button id="closeAPITokenBtn" class="primary">完成</button>
+      <div class="picker-actions modal-footer">
+        <button id="copyAPITokenBtn" class="btn btn-sm btn-outline-secondary">复制</button>
+        <button id="regenerateAPITokenBtn" class="btn btn-sm btn-outline-secondary">重新生成</button>
+        <button id="deleteAPITokenBtn" class="danger btn btn-sm btn-outline-danger">删除令牌</button>
+        <button id="closeAPITokenBtn" class="primary btn btn-sm btn-primary">完成</button>
       </div>
     </div>
   </div>
   <div id="awsConfirmLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="awsConfirmTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="awsConfirmTitle">操作预览</h2>
-        <button id="awsConfirmCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="awsConfirmTitle" class="modal-title">操作预览</h2>
+        <button id="awsConfirmCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div id="awsConfirmHint" class="picker-path"></div>
       <dl class="confirm-summary">
@@ -660,100 +659,100 @@ cm local-agent start</pre>
         <div><dt>负责人</dt><dd id="awsConfirmOwner">-</dd></div>
       </dl>
       <div id="awsConfirmResourceSummary" class="confirm-resource-summary"></div>
-      <div id="awsConfirmEIPNotice" class="alert-info hidden">弹性 IP 只会解除关联，不会释放。</div>
+      <div id="awsConfirmEIPNotice" class="alert alert-info hidden">弹性 IP 只会解除关联，不会释放。</div>
       <details class="output"><summary>技术预览</summary><pre id="awsConfirmOutput"></pre></details>
-      <div class="picker-actions">
-        <button id="cancelAWSConfirmBtn">取消</button>
-        <button id="runAWSConfirmBtn" class="primary" data-dialog-initial-focus disabled>确认执行</button>
+      <div class="picker-actions modal-footer">
+        <button id="cancelAWSConfirmBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="runAWSConfirmBtn" class="primary btn btn-sm btn-primary" data-dialog-initial-focus disabled>确认执行</button>
       </div>
     </div>
   </div>
   <div id="releaseReminderLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="releaseReminderTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="releaseReminderTitle">延长释放提醒</h2>
-        <button id="releaseReminderCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="releaseReminderTitle" class="modal-title">延长释放提醒</h2>
+        <button id="releaseReminderCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
-      <div class="profile-form-grid">
-        <label class="wide">Profile<input id="releaseReminderProfile" disabled></label>
-        <label class="wide">新的提醒时间<input id="releaseReminderDueAt" type="datetime-local"></label>
+      <div class="profile-form-grid modal-body">
+        <label class="wide">Profile<input id="releaseReminderProfile" disabled class="form-control form-control-sm"></label>
+        <label class="wide">新的提醒时间<input id="releaseReminderDueAt" type="datetime-local" class="form-control form-control-sm"></label>
         <div class="wide muted">这里只会调整企业微信提醒时间，不会自动释放 Mac。</div>
       </div>
-      <div class="picker-actions">
-        <button id="cancelReleaseReminderBtn">取消</button>
-        <button id="saveReleaseReminderBtn" class="primary">保存</button>
+      <div class="picker-actions modal-footer">
+        <button id="cancelReleaseReminderBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="saveReleaseReminderBtn" class="primary btn btn-sm btn-primary">保存</button>
       </div>
     </div>
   </div>
   <div id="autoReleaseLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="autoReleaseTitle" aria-describedby="autoReleaseDialogCopy autoReleaseSafetyCopy">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="autoReleaseTitle">自动释放</h2>
-        <button id="autoReleaseCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="autoReleaseTitle" class="modal-title">自动释放</h2>
+        <button id="autoReleaseCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
-      <div class="profile-form-grid">
+      <div class="profile-form-grid modal-body">
         <div id="autoReleaseDialogCopy" class="wide"></div>
         <div id="autoReleaseSafetyCopy" class="wide muted">永久保留弹性IP，不会释放 Elastic IP allocation。取消已安排或正在重试的自动释放周期；自动释放已经开始时无法撤回。</div>
       </div>
-      <div class="picker-actions">
-        <button id="autoReleaseCancelBtn">取消</button>
-        <button id="autoReleaseConfirmBtn" class="primary">确认</button>
+      <div class="picker-actions modal-footer">
+        <button id="autoReleaseCancelBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="autoReleaseConfirmBtn" class="primary btn btn-sm btn-primary">确认</button>
       </div>
     </div>
   </div>
   <div id="memberFormLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="memberFormTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="memberFormTitle">添加成员</h2>
-        <button id="memberFormCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="memberFormTitle" class="modal-title">添加成员</h2>
+        <button id="memberFormCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
-      <div class="profile-form-grid">
-        <label>成员姓名<input id="memberName" placeholder="成员姓名"></label>
-        <label>成员邮箱<input id="memberEmail" placeholder="成员邮箱"></label>
-        <label id="memberPasswordField">登录密码<input id="memberPassword" type="password" placeholder="可选，至少 8 位"></label>
-        <label>角色<select id="memberRole">
+      <div class="profile-form-grid modal-body">
+        <label>成员姓名<input id="memberName" placeholder="成员姓名" class="form-control form-control-sm"></label>
+        <label>成员邮箱<input id="memberEmail" placeholder="成员邮箱" class="form-control form-control-sm"></label>
+        <label id="memberPasswordField">登录密码<input id="memberPassword" type="password" placeholder="可选，至少 8 位" class="form-control form-control-sm"></label>
+        <label>角色<select id="memberRole" class="form-select form-select-sm">
           <option value="operator">operator</option>
           <option value="admin">admin</option>
           <option value="viewer">viewer</option>
         </select></label>
       </div>
-      <div class="picker-actions">
-        <button id="cancelMemberFormBtn">取消</button>
-        <button id="addMemberBtn" class="primary">添加成员</button>
+      <div class="picker-actions modal-footer">
+        <button id="cancelMemberFormBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="addMemberBtn" class="primary btn btn-sm btn-primary">添加成员</button>
       </div>
     </div>
   </div>
   <div id="profileFormLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="profileFormTitle">
-    <div class="picker-card">
-      <div class="section-head">
-        <h2 id="profileFormTitle">添加 Profile</h2>
-        <button id="profileFormCloseBtn">关闭</button>
+    <div class="picker-card modal-content">
+      <div class="section-head modal-header">
+        <h2 id="profileFormTitle" class="modal-title">添加 Profile</h2>
+        <button id="profileFormCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
-      <div class="profile-form-grid">
-        <label>Profile 名称<input id="profileFormName" placeholder="iossupport-usw2"></label>
-        <label>Apple 邮箱<input id="profileFormAppleEmail" placeholder="user@example.com"></label>
-        <label class="wide">描述<input id="profileFormDescription" placeholder="苹果账号：user@example.com"></label>
-        <label>SSH User<input id="profileFormUser" placeholder="ec2-user"></label>
-        <label>Host<input id="profileFormHost" placeholder="ec2-1-2-3-4.us-west-2.compute.amazonaws.com"></label>
-        <label>AWS Profile<input id="profileFormAWSProfile" placeholder="cm-user"></label>
-        <label>Region<input id="profileFormRegion" placeholder="us-west-2"></label>
-        <label>Resource Name<input id="profileFormResourceName" placeholder="xcode-user@example.com"></label>
-        <label>Key Name<input id="profileFormKeyName" placeholder="maiqi-xcode"></label>
-        <label>Security Group ID<input id="profileFormSecurityGroup" placeholder="sg-..."></label>
-        <label>Subnet ID<input id="profileFormSubnet" placeholder="subnet-..."></label>
-        <label>Elastic IP Allocation ID<input id="profileFormEIPAllocation" placeholder="eipalloc-..."></label>
-        <label>Elastic IP Public IP<input id="profileFormEIPPublic" placeholder="54.1.2.3"></label>
-        <label>mac_x86 AMI<input id="profileFormAMIX86" placeholder="ami-..."></label>
-        <label>mac_arm AMI<input id="profileFormAMIARM" placeholder="ami-..."></label>
-        <label class="wide">可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="usw2-az1, usw2-az2"></label>
-        <label class="wide">实例类型优先级，用逗号分隔<input id="profileFormTypes" placeholder="mac2-m2.metal, mac2.metal"></label>
-        <label class="wide">AZ 子网映射，每行 az=subnet<textarea id="profileFormSubnetsByAZ" placeholder="usw2-az1=subnet-..."></textarea></label>
-        <label>VNC 本地端口<input id="profileFormTunnelPort" placeholder="5900"></label>
-        <label><span>允许 Intel fallback</span><input id="profileFormIntelFallback" type="checkbox"></label>
+      <div class="profile-form-grid modal-body">
+        <label>Profile 名称<input id="profileFormName" placeholder="iossupport-usw2" class="form-control form-control-sm"></label>
+        <label>Apple 邮箱<input id="profileFormAppleEmail" placeholder="user@example.com" class="form-control form-control-sm"></label>
+        <label class="wide">描述<input id="profileFormDescription" placeholder="苹果账号：user@example.com" class="form-control form-control-sm"></label>
+        <label>SSH User<input id="profileFormUser" placeholder="ec2-user" class="form-control form-control-sm"></label>
+        <label>Host<input id="profileFormHost" placeholder="ec2-1-2-3-4.us-west-2.compute.amazonaws.com" class="form-control form-control-sm"></label>
+        <label>AWS Profile<input id="profileFormAWSProfile" placeholder="cm-user" class="form-control form-control-sm"></label>
+        <label>Region<input id="profileFormRegion" placeholder="us-west-2" class="form-control form-control-sm"></label>
+        <label>Resource Name<input id="profileFormResourceName" placeholder="xcode-user@example.com" class="form-control form-control-sm"></label>
+        <label>Key Name<input id="profileFormKeyName" placeholder="maiqi-xcode" class="form-control form-control-sm"></label>
+        <label>Security Group ID<input id="profileFormSecurityGroup" placeholder="sg-..." class="form-control form-control-sm"></label>
+        <label>Subnet ID<input id="profileFormSubnet" placeholder="subnet-..." class="form-control form-control-sm"></label>
+        <label>Elastic IP Allocation ID<input id="profileFormEIPAllocation" placeholder="eipalloc-..." class="form-control form-control-sm"></label>
+        <label>Elastic IP Public IP<input id="profileFormEIPPublic" placeholder="54.1.2.3" class="form-control form-control-sm"></label>
+        <label>mac_x86 AMI<input id="profileFormAMIX86" placeholder="ami-..." class="form-control form-control-sm"></label>
+        <label>mac_arm AMI<input id="profileFormAMIARM" placeholder="ami-..." class="form-control form-control-sm"></label>
+        <label class="wide">可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="usw2-az1, usw2-az2" class="form-control form-control-sm"></label>
+        <label class="wide">实例类型优先级，用逗号分隔<input id="profileFormTypes" placeholder="mac2-m2.metal, mac2.metal" class="form-control form-control-sm"></label>
+        <label class="wide">AZ 子网映射，每行 az=subnet<textarea id="profileFormSubnetsByAZ" placeholder="usw2-az1=subnet-..." class="form-control form-control-sm"></textarea></label>
+        <label>VNC 本地端口<input id="profileFormTunnelPort" placeholder="5900" class="form-control form-control-sm"></label>
+        <label class="form-check cm-intel-option"><input id="profileFormIntelFallback" type="checkbox" class="form-check-input"><span class="form-check-label">允许 Intel fallback</span></label>
       </div>
-      <div class="picker-actions">
-        <button id="cancelProfileFormBtn">取消</button>
-        <button id="saveProfileFormBtn" class="primary">保存</button>
+      <div class="picker-actions modal-footer">
+        <button id="cancelProfileFormBtn" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="saveProfileFormBtn" class="primary btn btn-sm btn-primary">保存</button>
       </div>
     </div>
   </div>
@@ -764,35 +763,35 @@ cm local-agent start</pre>
       <div id="setupForm" class="form-grid hidden">
         <div class="auth-field">
           <label for="setupName">管理员姓名</label>
-          <input id="setupName" placeholder="例如：张文强">
+          <input id="setupName" placeholder="例如：张文强" class="form-control form-control-sm">
         </div>
         <div class="auth-field">
           <label for="setupEmail">管理员邮箱 / 用户名</label>
-          <input id="setupEmail" placeholder="name@example.com">
+          <input id="setupEmail" placeholder="name@example.com" class="form-control form-control-sm">
         </div>
         <div class="auth-field">
           <label for="setupPassword">管理员密码</label>
-          <input id="setupPassword" type="password" placeholder="至少 8 位">
+          <input id="setupPassword" type="password" placeholder="至少 8 位" class="form-control form-control-sm">
         </div>
       </div>
       <div id="loginForm" class="form-grid">
         <div class="auth-field">
           <label for="loginUsername">用户名 / 邮箱</label>
-          <input id="loginUsername" placeholder="用户名 / 邮箱">
+          <input id="loginUsername" placeholder="用户名 / 邮箱" class="form-control form-control-sm">
         </div>
         <div class="auth-field">
           <label for="loginPassword">密码</label>
-          <input id="loginPassword" type="password" placeholder="密码">
+          <input id="loginPassword" type="password" placeholder="密码" class="form-control form-control-sm">
         </div>
       </div>
       <div class="form-grid auth-field">
         <label for="challengeAnswer">校验题答案</label>
         <strong id="challengeQuestion">校验题加载中...</strong>
-        <input id="challengeAnswer" aria-describedby="challengeQuestion" placeholder="请输入上面问题的答案">
+        <input id="challengeAnswer" aria-describedby="challengeQuestion" placeholder="请输入上面问题的答案" class="form-control form-control-sm">
       </div>
       <div class="auth-actions">
-        <button id="refreshChallengeBtn">换一题</button>
-        <button id="authSubmitBtn" class="primary" disabled>登录</button>
+        <button id="refreshChallengeBtn" class="btn btn-sm btn-outline-secondary">换一题</button>
+        <button id="authSubmitBtn" class="primary btn btn-sm btn-primary" disabled>登录</button>
       </div>
       <div id="authStatus" class="status-line" role="status" aria-live="polite"></div>
     </div>
@@ -803,7 +802,7 @@ cm local-agent start</pre>
       <div class="toolbar">
         <span class="local-agent-control mobile-local-hidden">
           <span id="localAgentStatus" class="local-agent-status" aria-live="polite">本机代理未启动</span>
-          <button id="localAgentRepairBtn" class="local-agent-repair hidden">修复本机代理</button>
+          <button id="localAgentRepairBtn" class="local-agent-repair hidden btn btn-sm btn-outline-secondary">修复本机代理</button>
         </span>
         <button id="currentUserBtn" class="user-button" title="用户页">
           <span id="currentUserAvatar" class="avatar">-</span>
@@ -862,7 +861,7 @@ cm local-agent start</pre>
           </div>
         </section>
 
-        <section id="operationsView" class="view hidden workbench">
+        <section id="operationsView" class="view hidden workbench cm-admin-view">
           <div class="workbench-head">
             <h2 class="selected-title">
               <span id="selectedProfileName" class="selected-profile-name">未选择</span>
@@ -877,21 +876,21 @@ cm local-agent start</pre>
               <h2 id="workbenchRecommendation">先刷新当前 Mac 状态</h2>
               <p id="workbenchRecommendationDetail" class="workbench-recommendation-detail">状态确认后，这里会给出下一步操作建议。</p>
               <div class="workbench-actions workbench-mobile-actions" role="group" aria-label="Mac 操作">
-                <button id="statusBtn">状态</button>
+                <button id="statusBtn" class="btn btn-sm btn-outline-secondary">状态</button>
                 <span id="statusBtnReason" class="visually-hidden"></span>
-                <button id="openMacBtn" class="primary">打开</button>
+                <button id="openMacBtn" class="primary btn btn-sm btn-primary">打开</button>
                 <span id="openMacBtnReason" class="visually-hidden"></span>
-                <button id="releaseMacBtn" class="danger">释放</button>
+                <button id="releaseMacBtn" class="danger btn btn-sm btn-outline-danger">释放</button>
                 <span id="releaseMacBtnReason" class="visually-hidden"></span>
-                <button id="extendReminderBtn">延长提醒</button>
+                <button id="extendReminderBtn" class="btn btn-sm btn-outline-secondary">延长提醒</button>
                 <span id="extendReminderBtnReason" class="visually-hidden"></span>
-                <button id="cleanupRecordsBtn" class="admin-only">清理记录</button>
+                <button id="cleanupRecordsBtn" class="admin-only btn btn-sm btn-outline-secondary">清理记录</button>
                 <span id="cleanupRecordsBtnReason" class="visually-hidden"></span>
-                <button id="syncBtn" class="local-action mobile-local-hidden"><span class="action-icon" aria-hidden="true">⇅</span>传输</button>
+                <button id="syncBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">⇅</span>传输</button>
                 <span id="syncBtnReason" class="visually-hidden"></span>
-                <button id="terminalBtn" class="local-action mobile-local-hidden"><span class="action-icon" aria-hidden="true">↗</span>连接</button>
+                <button id="terminalBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">↗</span>连接</button>
                 <span id="terminalBtnReason" class="visually-hidden"></span>
-                <button id="vncBtn" class="local-action mobile-local-hidden"><span class="action-icon" aria-hidden="true">▣</span>VNC</button>
+                <button id="vncBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">▣</span>VNC</button>
                 <span id="vncBtnReason" class="visually-hidden"></span>
               </div>
               <p id="workbenchActionReason" class="workbench-action-reason">选择一个 profile 后开始。</p>
@@ -903,7 +902,7 @@ cm local-agent start</pre>
                   <div class="workbench-eyebrow">当前任务</div>
                   <h2>运行进度</h2>
                 </div>
-                <button id="eventsBtn">事件</button>
+                <button id="eventsBtn" class="btn btn-sm btn-outline-secondary">事件</button>
                 <span id="eventsBtnReason" class="visually-hidden"></span>
               </div>
               <div id="workbenchEmptyTask" class="workbench-empty-task" role="status" aria-live="polite">暂无后台任务</div>
@@ -927,7 +926,7 @@ cm local-agent start</pre>
                   <small id="autoReleaseError" class="error hidden"></small>
                 </div>
                 <div class="auto-release-actions">
-                  <button id="autoReleaseToggleBtn" aria-pressed="false">开启自动释放</button>
+                  <button id="autoReleaseToggleBtn" aria-pressed="false" class="btn btn-sm btn-outline-secondary">开启自动释放</button>
                 </div>
               </div>
             </aside>
@@ -945,7 +944,7 @@ cm local-agent start</pre>
               <div class="metric"><span>提醒状态</span><strong id="reminderStatusValue">-</strong></div>
               <div class="metric admin-only">
                 <span>确认打开负责人</span>
-                <select id="assignMemberSelect" class="inline-select" aria-label="确认打开负责人"></select>
+                <select id="assignMemberSelect" class="inline-select form-select form-select-sm" aria-label="确认打开负责人"></select>
               </div>
             </div>
             <div id="technicalOutput" class="output hidden">
@@ -954,10 +953,10 @@ cm local-agent start</pre>
             </div>
             <div class="technical-jobs-head">
               <h2>后台任务</h2>
-              <button id="refreshJobs">刷新任务</button>
+              <button id="refreshJobs" class="btn btn-sm btn-outline-secondary">刷新任务</button>
             </div>
             <div class="jobs">
-              <table>
+              <table class="table table-hover align-middle mb-0">
                 <thead>
                   <tr>
                     <th style="width: 34%">Job</th>
@@ -973,41 +972,41 @@ cm local-agent start</pre>
           </details>
         </section>
 
-        <section id="syncView" class="view hidden card shadow-sm">
+        <section id="syncView" class="view hidden card shadow-sm cm-admin-view">
           <div class="section-head card-header">
             <h2 id="syncTitle">传输</h2>
             <div class="toolbar">
-              <button id="syncBackBtn">返回操作页</button>
-              <button id="syncRefreshHistoryBtn">刷新历史</button>
+              <button id="syncBackBtn" class="btn btn-sm btn-outline-secondary">返回操作页</button>
+              <button id="syncRefreshHistoryBtn" class="btn btn-sm btn-outline-secondary">刷新历史</button>
             </div>
           </div>
           <div class="sync-grid">
             <div class="sync-panel">
               <h2>上传到 Mac</h2>
               <div class="path-row">
-                <input id="syncPushLocalPath" aria-label="上传本机路径" placeholder="本地路径，空则使用 cm web 当前目录">
-                <button id="syncPushBrowseBtn" aria-label="选择上传本机路径">选择</button>
+                <input id="syncPushLocalPath" aria-label="上传本机路径" placeholder="本地路径，空则使用 cm web 当前目录" class="form-control form-control-sm">
+                <button id="syncPushBrowseBtn" aria-label="选择上传本机路径" class="btn btn-sm btn-outline-secondary">选择</button>
               </div>
-              <input id="syncPushRemotePath" aria-label="上传远程目录" placeholder="远程目录，空则 ~/Downloads/">
-              <button id="syncPushBtn" class="primary">开始上传</button>
+              <input id="syncPushRemotePath" aria-label="上传远程目录" placeholder="远程目录，空则 ~/Downloads/" class="form-control form-control-sm">
+              <button id="syncPushBtn" class="primary btn btn-sm btn-primary">开始上传</button>
               <div id="syncPushProgress" class="sync-progress hidden">
                 <div class="sync-progress-row"><span id="syncPushProgressLabel">上传准备中</span><strong id="syncPushProgressPercent">0%</strong></div>
                 <div class="sync-progress-track"><div id="syncPushProgressBar" class="sync-progress-bar"></div></div>
-                <button id="syncPushTerminalRetryBtn" class="hidden" type="button">重试保存结果</button>
+                <button id="syncPushTerminalRetryBtn" class="hidden btn btn-sm btn-outline-secondary" type="button">重试保存结果</button>
               </div>
             </div>
             <div class="sync-panel">
               <h2>下载到本机</h2>
-              <input id="syncPullRemotePath" aria-label="下载远程路径" placeholder="远程路径，空则 ~/Downloads/">
+              <input id="syncPullRemotePath" aria-label="下载远程路径" placeholder="远程路径，空则 ~/Downloads/" class="form-control form-control-sm">
               <div class="path-row">
-                <input id="syncPullLocalPath" aria-label="下载本机目录" placeholder="本地目录，空则使用 cm web 当前目录">
-                <button id="syncPullBrowseBtn" aria-label="选择下载本机目录">选择</button>
+                <input id="syncPullLocalPath" aria-label="下载本机目录" placeholder="本地目录，空则使用 cm web 当前目录" class="form-control form-control-sm">
+                <button id="syncPullBrowseBtn" aria-label="选择下载本机目录" class="btn btn-sm btn-outline-secondary">选择</button>
               </div>
-              <button id="syncPullBtn" class="primary">开始下载</button>
+              <button id="syncPullBtn" class="primary btn btn-sm btn-primary">开始下载</button>
               <div id="syncPullProgress" class="sync-progress hidden">
                 <div class="sync-progress-row"><span id="syncPullProgressLabel">下载准备中</span><strong id="syncPullProgressPercent">0%</strong></div>
                 <div class="sync-progress-track"><div id="syncPullProgressBar" class="sync-progress-bar"></div></div>
-                <button id="syncPullTerminalRetryBtn" class="hidden" type="button">重试保存结果</button>
+                <button id="syncPullTerminalRetryBtn" class="hidden btn btn-sm btn-outline-secondary" type="button">重试保存结果</button>
               </div>
             </div>
           </div>
@@ -1020,28 +1019,28 @@ cm local-agent start</pre>
           </div>
         </section>
 
-        <section id="terminalView" class="view hidden card shadow-sm">
+        <section id="terminalView" class="view hidden card shadow-sm cm-admin-view">
           <div class="section-head card-header">
             <h2 id="terminalTitle">网页终端</h2>
             <div class="toolbar">
-              <button id="terminalBackBtn">返回操作页</button>
-              <button id="terminalReconnectBtn" class="primary">重新连接</button>
-              <button id="terminalDisconnectBtn">断开</button>
+              <button id="terminalBackBtn" class="btn btn-sm btn-outline-secondary">返回操作页</button>
+              <button id="terminalReconnectBtn" class="primary btn btn-sm btn-primary">重新连接</button>
+              <button id="terminalDisconnectBtn" class="btn btn-sm btn-outline-secondary">断开</button>
             </div>
           </div>
           <div class="terminal-wrap">
             <div id="terminalStatus" class="status-line">选择 profile 后打开终端。</div>
             <div class="terminal-toolbar">
-              <button class="terminal-command" data-terminal-command="sudo passwd ec2-user">sudo passwd ec2-user</button>
-              <button class="terminal-command" data-terminal-command="sudo launchctl enable system/com.apple.screensharing">enable screensharing</button>
-              <button class="terminal-command" data-terminal-command="sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist">load screensharing</button>
-              <button class="terminal-command" data-terminal-command="exit">exit</button>
+              <button class="terminal-command btn btn-sm btn-outline-secondary" data-terminal-command="sudo passwd ec2-user">sudo passwd ec2-user</button>
+              <button class="terminal-command btn btn-sm btn-outline-secondary" data-terminal-command="sudo launchctl enable system/com.apple.screensharing">enable screensharing</button>
+              <button class="terminal-command btn btn-sm btn-outline-secondary" data-terminal-command="sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist">load screensharing</button>
+              <button class="terminal-command btn btn-sm btn-outline-secondary" data-terminal-command="exit">exit</button>
             </div>
             <div id="terminalSurface" class="terminal-surface" tabindex="0" aria-label="网页 SSH 终端"></div>
           </div>
         </section>
 
-        <section id="userView" class="view hidden card shadow-sm">
+        <section id="userView" class="view hidden card shadow-sm cm-admin-view">
           <div class="section-head card-header">
             <h2>用户页</h2>
           </div>
@@ -1054,20 +1053,20 @@ cm local-agent start</pre>
           <div class="section-head">
             <h2>修改密码</h2>
             <div class="row-actions">
-              <button id="generateOwnTokenBtn">生成令牌</button>
-              <button id="openOwnPasswordBtn" class="primary">修改密码</button>
+              <button id="generateOwnTokenBtn" class="btn btn-sm btn-outline-secondary">生成令牌</button>
+              <button id="openOwnPasswordBtn" class="primary btn btn-sm btn-primary">修改密码</button>
             </div>
           </div>
-          <section id="systemSettingsPanel" class="admin-only account-section">
+          <section id="systemSettingsPanel" class="admin-only account-section card">
             <div class="section-head">
               <h2>系统设置</h2>
-              <button id="saveSettingsBtn">保存设置</button>
+              <button id="saveSettingsBtn" class="btn btn-sm btn-outline-secondary">保存设置</button>
             </div>
             <div class="settings-form">
-              <select id="settingsDefaultOwner" aria-label="默认负责人">
+              <select id="settingsDefaultOwner" aria-label="默认负责人" class="form-select form-select-sm">
                 <option value="">默认负责人</option>
               </select>
-              <select id="settingsStatusFilter" aria-label="默认状态筛选">
+              <select id="settingsStatusFilter" aria-label="默认状态筛选" class="form-select form-select-sm">
                 <option value="">默认状态筛选</option>
                 <option value="ready">ready</option>
                 <option value="wait-ready">creating</option>
@@ -1076,21 +1075,21 @@ cm local-agent start</pre>
                 <option value="blocked">blocked</option>
                 <option value="error">error</option>
               </select>
-              <label><input id="settingsBackgroundConfirm" type="checkbox"> 确认操作默认后台执行</label>
-              <label><input id="settingsShowReleased" type="checkbox"> 显示释放/终止资源</label>
+              <label class="form-check"><input id="settingsBackgroundConfirm" type="checkbox" class="form-check-input"> <span class="form-check-label">确认操作默认后台执行</span></label>
+              <label class="form-check"><input id="settingsShowReleased" type="checkbox" class="form-check-input"> <span class="form-check-label">显示释放/终止资源</span></label>
             </div>
           </section>
-          <section id="accountSettingsPanel" class="hidden admin-only account-section">
+          <section id="accountSettingsPanel" class="hidden admin-only account-section card">
             <div class="section-head">
               <h2>管理员账号</h2>
-              <button id="refreshAccountChallengeBtn">换一题</button>
+              <button id="refreshAccountChallengeBtn" class="btn btn-sm btn-outline-secondary">换一题</button>
             </div>
             <div class="account-form">
-              <input id="accountEmail" aria-label="新的管理员邮箱" placeholder="新的管理员邮箱">
-              <input id="accountPassword" type="password" aria-label="当前管理员密码" placeholder="当前密码">
+              <input id="accountEmail" aria-label="新的管理员邮箱" placeholder="新的管理员邮箱" class="form-control form-control-sm">
+              <input id="accountPassword" type="password" aria-label="当前管理员密码" placeholder="当前密码" class="form-control form-control-sm">
               <strong id="accountChallengeQuestion">校验题加载中...</strong>
-              <input id="accountChallengeAnswer" aria-label="管理员邮箱校验题答案" aria-describedby="accountChallengeQuestion" placeholder="校验答案">
-              <button id="saveAccountEmailBtn" class="primary">保存管理员邮箱</button>
+              <input id="accountChallengeAnswer" aria-label="管理员邮箱校验题答案" aria-describedby="accountChallengeQuestion" placeholder="校验答案" class="form-control form-control-sm">
+              <button id="saveAccountEmailBtn" class="primary btn btn-sm btn-primary">保存管理员邮箱</button>
             </div>
           </section>
         </section>
@@ -1118,7 +1117,7 @@ cm local-agent start</pre>
           </div>
           <div id="memberEmptyState" class="empty-state hidden">
             <strong>尚未添加成员</strong>
-            <button id="emptyAddMemberBtn" class="primary admin-only">添加成员</button>
+            <button id="emptyAddMemberBtn" class="primary admin-only btn btn-sm btn-primary">添加成员</button>
           </div>
         </section>
 
@@ -1128,6 +1127,9 @@ cm local-agent start</pre>
               <h2>Mac 镜像目录</h2>
               <p class="text-body-secondary small mb-0 mt-1">每天北京时间 00:00 从 AWS 同步。</p>
             </div>
+            <input id="macCatalogSearch" type="search" class="form-control form-control-sm cm-catalog-search"
+              aria-label="搜索 AWS Profile、Region、机型、macOS 版本或 AMI" aria-controls="macCatalogRecords"
+              placeholder="搜索 Profile / Region / 机型 / 版本 / AMI">
           </div>
           <div class="card-body">
             <p id="macCatalogStatus" class="small text-body-secondary mb-0" role="status"></p>
@@ -1138,18 +1140,16 @@ cm local-agent start</pre>
           <div class="section-head card-header">
             <h2>Profiles</h2>
             <div class="row-actions">
-              <button id="openProfileFormBtn" class="primary btn btn-sm btn-primary">添加 Profile</button>
-              <button id="refreshManagedProfilesBtn" class="btn btn-sm btn-outline-secondary">刷新 Profile</button>
+              <button id="openProfileFormBtn" class="primary btn btn-sm btn-primary">添加</button>
+              <button id="refreshManagedProfilesBtn" class="btn btn-sm btn-outline-secondary">刷新</button>
             </div>
           </div>
           <div class="profile-admin">
+            <p class="small text-body-secondary mb-0">Profiles 通过弹框表单新增或编辑。PEM 路径和 sync 过滤继续读取成员本机配置。</p>
             <div class="profile-admin-list" id="managedProfiles"></div>
             <div id="managedProfileEmptyState" class="empty-state hidden">
               <strong>尚未添加 Profile</strong>
-              <button id="emptyAddProfileBtn" class="primary">添加 Profile</button>
-            </div>
-            <div class="form-grid">
-              <span class="muted">Profiles 通过弹框表单新增或编辑。PEM 路径和 sync 过滤继续读取成员本机配置。</span>
+              <button id="emptyAddProfileBtn" class="primary btn btn-sm btn-primary">添加</button>
             </div>
           </div>
         </section>
@@ -1872,6 +1872,13 @@ cm local-agent start</pre>
       }
     }
 
+    function setButtonVariant(button, variant) {
+      button.classList.remove("btn-primary", "btn-outline-secondary", "btn-outline-danger", "btn-danger");
+      button.classList.add("btn-" + variant);
+      button.classList.toggle("primary", variant === "primary");
+      button.classList.toggle("danger", variant.endsWith("danger"));
+    }
+
     function showView(viewID, options = {}) {
       if ((viewID === "userManagementView" || viewID === "profilesAdminView" || viewID === "macCatalogView") && !isAdmin()) {
         viewID = "profilesView";
@@ -2185,56 +2192,95 @@ cm local-agent start</pre>
       renderSettingsMemberOptions();
     }
 
+    let macCatalogRecords = [];
+
     async function loadMacCatalog() {
       const status = $("macCatalogStatus");
-      const output = $("macCatalogRecords");
+      const search = $("macCatalogSearch");
+      search.disabled = true;
+      macCatalogRecords = [];
       status.textContent = "正在读取镜像目录…";
-      output.replaceChildren();
+      $("macCatalogRecords").replaceChildren();
       try {
         const body = await api("/api/aws/mac-catalog", { timeoutMs: componentLoadTimeoutMS });
-        const catalogs = body.data?.catalogs || [];
-        status.textContent = catalogs.length ? "" : "暂无同步记录。";
-        output.innerHTML = catalogs.map((record) => {
-          const snapshot = record.snapshot;
-          const hosts = (snapshot?.hosts || []).map((host) => `<tr>
-            <td>${escapeHTML(host.instance_type)}</td><td>${escapeHTML(host.architecture)}</td>
-            <td>${escapeHTML(host.min_version || "待核实")}</td>
-            <td>${escapeHTML(host.zone_ids.join(", "))}</td><td>${escapeHTML(host.usd_per_hour ?? "—")}</td>
-          </tr>`).join("");
-          const rows = (snapshot?.images || []).map((image) => `<tr>
-            <td>${escapeHTML(image.version)}</td><td>${escapeHTML(image.architecture)}</td>
-            <td><code>${escapeHTML(image.id)}</code></td><td>${escapeHTML(image.created_at || "—")}</td>
-          </tr>`).join("");
-          return `<article class="card cm-catalog-region">
-            <div class="card-header bg-body-tertiary py-3">
-              <h3 class="h6 mb-1">${escapeHTML(record.region)} <span class="text-body-secondary fw-normal">· ${escapeHTML(record.profile || "默认凭据")}</span></h3>
-              <p class="small text-body-secondary mb-0">最近成功同步 ${snapshot ? escapeHTML(formatBeijingTime(new Date(snapshot.refreshed_at))) + "（北京时间）" : "—"}
-              ${snapshot ? " · AWS 账号 " + escapeHTML(snapshot.account) : ""}</p>
-            </div>
-            ${record.error ? '<p class="alert alert-warning m-3 mb-0" role="alert">最近同步失败'
-              + (record.attempted_at ? '（' + escapeHTML(formatBeijingTime(new Date(record.attempted_at))) + ' 北京时间）' : '')
-              + '：' + escapeHTML(record.error) + '</p>' : ''}
-            ${snapshot?.pricing_error ? '<p class="alert alert-warning m-3 mb-0" role="alert">主机报价同步失败：' + escapeHTML(snapshot.pricing_error) + '</p>' : ''}
-            ${hosts ? `<div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="Dedicated Host 机型和报价">
-              <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light"><tr><th scope="col">机型</th><th scope="col">架构</th><th scope="col">最低 macOS 版本</th><th scope="col">可用区</th><th scope="col">按需 USD/小时</th></tr></thead>
-                <tbody>${hosts}</tbody>
-              </table>
-            </div>` : ""}
-            ${rows ? `<details class="cm-catalog-images">
-              <summary class="px-3 py-3 fw-semibold">官方 AMI <span class="badge text-bg-light ms-1">${snapshot.images.length}</span></summary>
-              <div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="官方 Mac AMI">
-                <table class="table table-sm table-hover align-middle mb-0">
-                  <thead class="table-light"><tr><th scope="col">macOS 版本</th><th scope="col">架构</th><th scope="col">AMI</th><th scope="col">创建时间（UTC）</th></tr></thead>
-                  <tbody>${rows}</tbody>
-                </table>
-              </div>
-            </details>` : ""}
-          </article>`;
-        }).join("");
+        macCatalogRecords = body.data?.catalogs || [];
+        search.disabled = false;
+        renderMacCatalog();
       } catch (error) {
         status.textContent = sanitizedOperationMessage(error);
       }
+    }
+
+    function renderMacCatalog() {
+      const terms = $("macCatalogSearch").value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const matches = (...fields) => {
+        const text = fields.join(" ").toLowerCase();
+        return terms.every((term) => text.includes(term));
+      };
+      const profiles = new Map();
+      let regionCount = 0;
+      for (const record of macCatalogRecords) {
+        const profile = record.profile || "";
+        const label = profile || "默认 AWS Profile";
+        const snapshot = record.snapshot;
+        const context = [label, record.region, snapshot?.account];
+        const wholeRegion = matches(...context);
+        const hostRows = (snapshot?.hosts || []).filter((host) => wholeRegion ||
+          matches(...context, host.instance_type, host.architecture, host.min_version, ...host.zone_ids));
+        const imageRows = (snapshot?.images || []).filter((image) => wholeRegion ||
+          matches(...context, image.name, image.version, image.architecture, image.id));
+        if (!wholeRegion && !hostRows.length && !imageRows.length) continue;
+        if (!profiles.has(profile)) profiles.set(profile, []);
+        profiles.get(profile).push(renderMacCatalogRegion(record, hostRows, imageRows, !wholeRegion));
+        regionCount++;
+      }
+      $("macCatalogStatus").textContent = !macCatalogRecords.length ? "暂无同步记录。" :
+        profiles.size ? `${profiles.size} 个 AWS Profile · ${regionCount} 个 Region` : "没有匹配的镜像目录记录。";
+      $("macCatalogRecords").innerHTML = [...profiles].sort(([a], [b]) => a.localeCompare(b)).map(([profile, regions]) => `
+        <div class="vstack gap-2">
+          <h3 class="h6 mb-1"><span class="text-body-secondary small fw-normal">AWS Profile</span>
+            ${escapeHTML(profile || "默认凭据")}</h3>
+          ${regions.join("")}
+        </div>`).join("");
+    }
+
+    function renderMacCatalogRegion(record, hostRows, imageRows, openImages) {
+      const snapshot = record.snapshot;
+      const hosts = hostRows.map((host) => `<tr>
+        <td>${escapeHTML(host.instance_type)}</td><td>${escapeHTML(host.architecture)}</td>
+        <td>${escapeHTML(host.min_version || "待核实")}</td>
+        <td>${escapeHTML(host.zone_ids.join(", "))}</td><td>${escapeHTML(host.usd_per_hour ?? "—")}</td>
+      </tr>`).join("");
+      const rows = imageRows.map((image) => `<tr>
+        <td>${escapeHTML(image.version)}</td><td>${escapeHTML(image.architecture)}</td>
+        <td><code>${escapeHTML(image.id)}</code></td><td>${escapeHTML(image.created_at || "—")}</td>
+      </tr>`).join("");
+      return `<article class="card cm-catalog-region">
+        <div class="card-header bg-body-tertiary py-3">
+          <h4 class="h6 mb-1">${escapeHTML(record.region)}</h4>
+          <p class="small text-body-secondary mb-0">最近成功同步 ${snapshot ? escapeHTML(formatBeijingTime(new Date(snapshot.refreshed_at))) + "（北京时间）" : "—"}
+          ${snapshot ? " · AWS 账号 " + escapeHTML(snapshot.account) : ""}</p>
+        </div>
+        ${record.error ? '<p class="alert alert-warning m-3 mb-0" role="alert">最近同步失败'
+          + (record.attempted_at ? '（' + escapeHTML(formatBeijingTime(new Date(record.attempted_at))) + ' 北京时间）' : '')
+          + '：' + escapeHTML(record.error) + '</p>' : ''}
+        ${snapshot?.pricing_error ? '<p class="alert alert-warning m-3 mb-0" role="alert">主机报价同步失败：' + escapeHTML(snapshot.pricing_error) + '</p>' : ''}
+        ${hosts ? `<div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="Dedicated Host 机型和报价">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th scope="col">机型</th><th scope="col">架构</th><th scope="col">最低 macOS 版本</th><th scope="col">可用区</th><th scope="col">按需 USD/小时</th></tr></thead>
+            <tbody>${hosts}</tbody>
+          </table>
+        </div>` : ""}
+        ${rows ? `<details class="cm-catalog-images"${openImages ? " open" : ""}>
+          <summary class="px-3 py-3 fw-semibold">官方 AMI <span class="badge text-bg-light ms-1">${imageRows.length}</span></summary>
+          <div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="官方 Mac AMI">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th scope="col">macOS 版本</th><th scope="col">架构</th><th scope="col">AMI</th><th scope="col">创建时间（UTC）</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </details>` : ""}
+      </article>`;
     }
 
     async function loadManagedProfiles() {
@@ -2329,11 +2375,11 @@ cm local-agent start</pre>
         const enabledText = member.enabled ? "启用" : "停用";
         const enabledClass = member.enabled ? "ready" : "stopped";
         const actions = isAdmin() ? "<div class=\"row-actions member-actions\">" +
-          "<button data-member-profiles=\"" + escapeAttr(member.email || "") + "\">配置</button>" +
-          "<button data-member-edit=\"" + escapeAttr(member.email || "") + "\">修改</button>" +
-          "<button data-member-password=\"" + escapeAttr(member.email || "") + "\">改密码</button>" +
-          "<button data-member-token=\"" + escapeAttr(member.email || "") + "\">" + (member.has_api_token ? "令牌已生成" : "生成令牌") + "</button>" +
-          "<button data-member-toggle=\"" + escapeAttr(member.email || "") + "\" data-enabled=\"" + String(!!member.enabled) + "\">" + (member.enabled ? "停用" : "启用") + "</button>" +
+          "<button class=\"btn btn-sm btn-outline-secondary\" data-member-profiles=\"" + escapeAttr(member.email || "") + "\">配置</button>" +
+          "<button class=\"btn btn-sm btn-outline-secondary\" data-member-edit=\"" + escapeAttr(member.email || "") + "\">修改</button>" +
+          "<button class=\"btn btn-sm btn-outline-secondary\" data-member-password=\"" + escapeAttr(member.email || "") + "\">改密码</button>" +
+          "<button class=\"btn btn-sm btn-outline-secondary\" data-member-token=\"" + escapeAttr(member.email || "") + "\">" + (member.has_api_token ? "令牌已生成" : "生成令牌") + "</button>" +
+          "<button class=\"btn btn-sm btn-outline-secondary\" data-member-toggle=\"" + escapeAttr(member.email || "") + "\" data-enabled=\"" + String(!!member.enabled) + "\">" + (member.enabled ? "停用" : "启用") + "</button>" +
           "</div>" : "-";
         return "<tr>" +
           "<td data-label=\"成员\"><div class=\"name\">" + escapeHTML(member.name || "-") + "</div><div class=\"muted\">" + escapeHTML(member.email || "-") + "</div></td>" +
@@ -2377,7 +2423,7 @@ cm local-agent start</pre>
           "<div class=\"profile-card-value\"><div class=\"name\">" + escapeHTML(profile.name) + " <span class=\"badge " + statusClass + "\">" + statusLabel + "</span></div><div class=\"muted\">" + escapeHTML(profile.apple_email || profile.description || "-") + "</div></div>" +
           "<div class=\"muted profile-card-value\">" + escapeHTML([profile.region, profile.aws_profile, profile.host].filter(Boolean).join(" · ") || "-") + "</div>" +
           "<div class=\"muted profile-card-value\">已分配成员：" + grantedCount + " 个。请在成员列表中配置某个成员可用的 Profile。</div>" +
-          "<div class=\"row-actions\"><button data-profile-status=\"" + escapeAttr(profile.name) + "\" data-enabled=\"" + String(nextEnabled) + "\">" + (profile.enabled ? "停用" : "恢复正常") + "</button><button data-profile-edit=\"" + escapeAttr(profile.name) + "\">编辑</button><button class=\"danger\" data-profile-delete=\"" + escapeAttr(profile.name) + "\">删除</button></div>" +
+          "<div class=\"row-actions\"><button class=\"btn btn-sm btn-outline-secondary\" data-profile-status=\"" + escapeAttr(profile.name) + "\" data-enabled=\"" + String(nextEnabled) + "\">" + (profile.enabled ? "停用" : "恢复正常") + "</button><button class=\"btn btn-sm btn-outline-secondary\" data-profile-edit=\"" + escapeAttr(profile.name) + "\">编辑</button><button class=\"danger btn btn-sm btn-outline-danger\" data-profile-delete=\"" + escapeAttr(profile.name) + "\">删除</button></div>" +
         "</div>";
       }).join("") : "";
       document.querySelectorAll("[data-profile-status]").forEach((button) => {
@@ -2567,7 +2613,7 @@ cm local-agent start</pre>
         details: "statusBtn",
       };
       for (const id of ["statusBtn", "openMacBtn", "releaseMacBtn", "extendReminderBtn", "cleanupRecordsBtn", "terminalBtn", "vncBtn", "syncBtn", "eventsBtn"]) {
-        $(id).classList.toggle("primary", primaryButtons[model.primary] === id);
+        setButtonVariant($(id), id === "releaseMacBtn" ? "outline-danger" : primaryButtons[model.primary] === id ? "primary" : "outline-secondary");
       }
       const primaryAction = model.actions[model.primary];
       const disabledReasons = [...new Set(Object.values(model.actions)
@@ -3125,8 +3171,7 @@ cm local-agent start</pre>
       $("awsConfirmEIPNotice").classList.toggle("hidden", !isDestroy);
       $("awsConfirmOutput").textContent = outputText || "";
       $("runAWSConfirmBtn").textContent = isDestroy ? "确认释放" : "确认打开";
-      $("runAWSConfirmBtn").classList.toggle("danger", isDestroy);
-      $("runAWSConfirmBtn").classList.toggle("primary", !isDestroy);
+      setButtonVariant($("runAWSConfirmBtn"), isDestroy ? "danger" : "primary");
       renderAWSConfirmValidation();
       openDialog($("awsConfirmLayer"), $("runAWSConfirmBtn"));
     }
@@ -3169,8 +3214,7 @@ cm local-agent start</pre>
         ? "开启后，到期提醒后等待10分钟再自动释放；失败每5分钟重试，最多1小时。"
         : "关闭后将取消已安排或正在重试的自动释放周期。自动释放已经开始时无法撤回，也不会回滚已经执行的释放操作。";
       $("autoReleaseConfirmBtn").textContent = enabled ? "确认开启" : "确认关闭";
-      $("autoReleaseConfirmBtn").classList.toggle("danger", !enabled);
-      $("autoReleaseConfirmBtn").classList.toggle("primary", enabled);
+      setButtonVariant($("autoReleaseConfirmBtn"), enabled ? "primary" : "outline-danger");
       renderAutoReleaseDialog();
       openDialog($("autoReleaseLayer"), $("autoReleaseConfirmBtn"));
     }
@@ -3482,7 +3526,7 @@ cm local-agent start</pre>
       $("localPickerUpBtn").disabled = !state.picker.parent;
       $("localPickerSelectBtn").disabled = !state.picker.path;
       $("localPickerList").innerHTML = state.picker.entries.length ? state.picker.entries.map((entry) =>
-        "<button class=\"picker-entry\" data-local-path=\"" + escapeAttr(entry.path) + "\">" + escapeHTML(entry.name || entry.path) + "</button>"
+        "<button class=\"picker-entry btn btn-sm btn-outline-secondary\" data-local-path=\"" + escapeAttr(entry.path) + "\">" + escapeHTML(entry.name || entry.path) + "</button>"
       ).join("") : "<div class=\"muted\">没有可进入的子目录。</div>";
       document.querySelectorAll("[data-local-path]").forEach((button) => {
         button.addEventListener("click", () => loadLocalPicker(button.getAttribute("data-local-path")));
@@ -3540,7 +3584,7 @@ cm local-agent start</pre>
           "<div><strong>状态：</strong>" + escapeHTML(transferPhaseLabel(item.direction, item.phase, item.status)) + " <strong>进度：</strong>" + escapeHTML(String(item.percent || 0)) + "%</div>" +
           "<div class=\"muted\"><strong>开始：</strong>" + escapeHTML(formatTime(started || item.created_at)) + " <strong>结束：</strong>" + escapeHTML(finished ? formatTime(finished) : "-") + " <strong>耗时：</strong>" + escapeHTML(elapsed) + "</div>" +
           (item.error_summary ? "<div class=\"danger\"><strong>错误：</strong>" + escapeHTML(item.error_summary) + "</div>" : "") +
-          "<div class=\"sync-history-actions\"><button data-sync-use=\"" + escapeAttr(item.id) + "\">使用</button><button data-sync-delete=\"" + escapeAttr(item.id) + "\">删除</button></div>" +
+          "<div class=\"sync-history-actions\"><button class=\"btn btn-sm btn-outline-secondary\" data-sync-use=\"" + escapeAttr(item.id) + "\">使用</button><button class=\"btn btn-sm btn-outline-danger\" data-sync-delete=\"" + escapeAttr(item.id) + "\">删除</button></div>" +
         "</div>";
       }).join("") : "<div class=\"muted\">还没有传输记录。</div>";
       document.querySelectorAll("[data-sync-use]").forEach((button) => {
@@ -5361,7 +5405,7 @@ cm local-agent start</pre>
           "<td data-label=\"Profile\">" + escapeHTML(job.profile || "-") + "</td>" +
           "<td data-label=\"状态\">" + jobBadge(job) + "</td>" +
           "<td data-label=\"开始时间\">" + escapeHTML(formatTime(job.started_at)) + "</td>" +
-          "<td data-label=\"操作\"><button data-job-log=\"" + escapeAttr(job.id || "") + "\">查看</button></td>" +
+          "<td data-label=\"操作\"><button class=\"btn btn-sm btn-outline-secondary\" data-job-log=\"" + escapeAttr(job.id || "") + "\">查看</button></td>" +
         "</tr>"
       ).join("") : "<tr><td colspan=\"5\" class=\"muted\">暂无后台任务</td></tr>";
       document.querySelectorAll("[data-job-log]").forEach((button) => {
@@ -5689,6 +5733,7 @@ cm local-agent start</pre>
         sendTerminalInput(command + "\r");
       });
     });
+    $("macCatalogSearch").addEventListener("input", renderMacCatalog);
     document.querySelectorAll("[data-view]").forEach((button) => {
       button.addEventListener("click", () => showView(button.getAttribute("data-view")));
     });
