@@ -141,16 +141,93 @@ summary:focus-visible,
   width: 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 12px 16px;
   margin-top: 24px;
+}
+
+.workbench-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
 }
 
 .workbench-actions button {
   flex: 0 0 auto;
   max-width: 100%;
-  min-width: 88px;
-  min-height: 38px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
+}
+
+.workbench-actions .btn-primary {
+  --bs-btn-bg: #214c9f;
+  --bs-btn-border-color: #214c9f;
+  --bs-btn-hover-bg: #193d83;
+  --bs-btn-hover-border-color: #193d83;
+  --bs-btn-active-bg: #163570;
+  --bs-btn-active-border-color: #163570;
+  box-shadow: 0 3px 8px rgba(33, 76, 159, .17);
+}
+
+.workbench-launch-actions .btn-primary {
+  min-width: 104px;
+}
+
+.workbench-launch-actions .btn-outline-secondary,
+.workbench-connection-actions .btn-outline-secondary {
+  --bs-btn-color: #33425a;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: #173c80;
+  --bs-btn-hover-bg: #e8eff9;
+  --bs-btn-hover-border-color: #e8eff9;
+  --bs-btn-active-color: #173c80;
+  --bs-btn-active-bg: #e8eff9;
+  --bs-btn-active-border-color: #e8eff9;
+}
+
+.workbench-connection-actions {
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #e4eaf3;
+  border-radius: 12px;
+  background: #f4f7fb;
+}
+
+.workbench-connection-actions .btn {
+  min-height: 38px;
+  padding-block: 5px;
+}
+
+.workbench-management-actions {
+  width: 100%;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.workbench-management-actions .btn {
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: #25364d;
+  --bs-btn-hover-bg: #edf2f8;
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: #25364d;
+  --bs-btn-active-bg: #edf2f8;
+  --bs-btn-active-border-color: transparent;
+  min-height: 36px;
+}
+
+.workbench-management-actions .btn-outline-danger {
+  --bs-btn-hover-color: #9b2739;
+  --bs-btn-hover-bg: #fff1f3;
+  --bs-btn-active-color: #9b2739;
+  --bs-btn-active-bg: #fff1f3;
+  margin-inline-start: auto;
 }
 
 .workbench-actions button[aria-disabled="true"],
@@ -161,7 +238,8 @@ summary:focus-visible,
 
 .workbench-actions button[aria-disabled="true"]:hover,
 .workbench-task-head button[aria-disabled="true"]:hover {
-  border-color: var(--line);
+  background-color: transparent;
+  border-color: transparent;
   box-shadow: none;
   transform: none;
 }
@@ -195,8 +273,7 @@ summary:focus-visible,
 
 .workbench-action-reason {
   width: 100%;
-  min-height: 38px;
-  margin: auto 0 0;
+  margin: 12px 0 0;
   padding: 12px 0 0;
   border-top: 1px solid var(--line);
   color: var(--muted);
@@ -407,18 +484,26 @@ summary:focus-visible,
     display: none !important;
   }
 
-  .workbench-primary {
-    padding-bottom: 84px;
-  }
-
   .workbench-mobile-actions {
     position: sticky;
     bottom: 0;
     z-index: 10;
-    margin-inline: -6px;
-    padding: 10px 12px;
-    border-top: 1px solid var(--line);
+    gap: 12px;
+    margin-top: 18px;
+    padding-block: 8px;
     background: var(--panel);
+  }
+
+  .workbench-launch-actions {
+    width: 100%;
+  }
+
+  .workbench-launch-actions .btn-primary {
+    flex: 1 1 auto;
+  }
+
+  .workbench-management-actions .btn {
+    padding-inline: 9px;
   }
 }
 

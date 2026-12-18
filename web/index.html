@@ -6,7 +6,7 @@
   <title>ConnectMac</title>
   <link rel="icon" type="image/svg+xml" href="assets/connectmac-mark.svg">
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=2">
+  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=3">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
   <script src="/vendor/xterm/xterm.js"></script>
   <style>
@@ -872,22 +872,28 @@ cm local-agent start</pre>
               <h2 id="workbenchRecommendation">先刷新当前 Mac 状态</h2>
               <p id="workbenchRecommendationDetail" class="workbench-recommendation-detail">状态确认后，这里会给出下一步操作建议。</p>
               <div class="workbench-actions workbench-mobile-actions" role="group" aria-label="Mac 操作">
-                <button id="statusBtn" class="btn btn-sm btn-outline-secondary">状态</button>
-                <span id="statusBtnReason" class="visually-hidden"></span>
-                <button id="openMacBtn" class="primary btn btn-sm btn-primary">打开</button>
-                <span id="openMacBtnReason" class="visually-hidden"></span>
-                <button id="releaseMacBtn" class="danger btn btn-sm btn-outline-danger">释放</button>
-                <span id="releaseMacBtnReason" class="visually-hidden"></span>
-                <button id="extendReminderBtn" class="btn btn-sm btn-outline-secondary">延长提醒</button>
-                <span id="extendReminderBtnReason" class="visually-hidden"></span>
-                <button id="cleanupRecordsBtn" class="admin-only btn btn-sm btn-outline-secondary">清理记录</button>
-                <span id="cleanupRecordsBtnReason" class="visually-hidden"></span>
-                <button id="syncBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">⇅</span>传输</button>
-                <span id="syncBtnReason" class="visually-hidden"></span>
-                <button id="terminalBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">↗</span>连接</button>
-                <span id="terminalBtnReason" class="visually-hidden"></span>
-                <button id="vncBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">▣</span>VNC</button>
-                <span id="vncBtnReason" class="visually-hidden"></span>
+                <div class="workbench-action-group workbench-launch-actions" role="group" aria-label="开启与状态">
+                  <button id="openMacBtn" class="primary btn btn-sm btn-primary">打开</button>
+                  <span id="openMacBtnReason" class="visually-hidden"></span>
+                  <button id="statusBtn" class="btn btn-sm btn-outline-secondary">状态</button>
+                  <span id="statusBtnReason" class="visually-hidden"></span>
+                </div>
+                <div class="workbench-action-group workbench-connection-actions mobile-local-hidden" role="group" aria-label="连接与传输">
+                  <button id="terminalBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">↗</span>连接 Mac</button>
+                  <span id="terminalBtnReason" class="visually-hidden"></span>
+                  <button id="vncBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">▣</span>远程桌面</button>
+                  <span id="vncBtnReason" class="visually-hidden"></span>
+                  <button id="syncBtn" class="local-action mobile-local-hidden btn btn-sm btn-outline-secondary"><span class="action-icon" aria-hidden="true">⇅</span>文件传输</button>
+                  <span id="syncBtnReason" class="visually-hidden"></span>
+                </div>
+                <div class="workbench-action-group workbench-management-actions" role="group" aria-label="管理">
+                  <button id="extendReminderBtn" class="btn btn-sm btn-outline-secondary">延长提醒</button>
+                  <span id="extendReminderBtnReason" class="visually-hidden"></span>
+                  <button id="cleanupRecordsBtn" class="admin-only btn btn-sm btn-outline-secondary">清理记录</button>
+                  <span id="cleanupRecordsBtnReason" class="visually-hidden"></span>
+                  <button id="releaseMacBtn" class="danger btn btn-sm btn-outline-danger">释放</button>
+                  <span id="releaseMacBtnReason" class="visually-hidden"></span>
+                </div>
               </div>
               <p id="workbenchActionReason" class="workbench-action-reason">选择一个 profile 后开始。</p>
             </div>
@@ -2632,13 +2638,9 @@ cm local-agent start</pre>
         setButtonVariant($(id), id === "releaseMacBtn" ? "outline-danger" : primaryButtons[model.primary] === id ? "primary" : "outline-secondary");
       }
       const primaryAction = model.actions[model.primary];
-      const disabledReasons = [...new Set(Object.values(model.actions)
-        .filter((action) => action.visible && !action.enabled && action.reason)
-        .map((action) => action.reason))];
-      $("workbenchActionReason").textContent =
-        primaryAction && !primaryAction.enabled
-          ? primaryAction.reason
-          : disabledReasons.join("；");
+      const primaryReason = primaryAction?.enabled === false ? primaryAction.reason : "";
+      $("workbenchActionReason").textContent = primaryReason;
+      $("workbenchActionReason").classList.toggle("hidden", !primaryReason);
 
       return model;
     }
