@@ -8,6 +8,7 @@ import (
 )
 
 type AWSService struct {
+	ReadMacCatalog      func(context.Context, macCatalogSource) (macCatalogSnapshot, error)
 	Now                 func() time.Time
 	NewClient           func(ctx context.Context, plan MacPlan) (AWSClient, error)
 	Progress            func(message string)
@@ -62,6 +63,9 @@ type AWSCreateResult struct {
 }
 
 type AWSCreateAttempt struct {
+	MacOSVersion       string
+	USDPerHour         float64
+	CatalogToken       string
 	AvailabilityZoneID string
 	InstanceType       string
 	AMI                string

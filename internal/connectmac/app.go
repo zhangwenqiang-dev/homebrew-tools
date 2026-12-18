@@ -128,6 +128,9 @@ func (a App) Run(ctx context.Context, args []string) int {
 		return 0
 	}
 	command := args[0]
+	if (command == "aws" || command == "mcp" || command == "open") && os.Getenv("CONNECTMAC_MAC_CATALOG_SELECTION") == "1" {
+		a = a.withMacCatalogSelection()
+	}
 	switch command {
 	case "init":
 		return a.runInit(ctx, configPath, args[1:])

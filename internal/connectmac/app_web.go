@@ -2145,11 +2145,12 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 			return
 		}
 		var req struct {
-			Profile    string `json:"profile"`
-			Confirm    bool   `json:"confirm"`
-			Background bool   `json:"background"`
-			Notify     bool   `json:"notify"`
-			OwnerEmail string `json:"owner_email"`
+			Profile     string `json:"profile"`
+			Confirm     bool   `json:"confirm"`
+			Background  bool   `json:"background"`
+			Notify      bool   `json:"notify"`
+			OwnerEmail  string `json:"owner_email"`
+			CatalogPlan string `json:"catalog_plan"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			a.writeRuntimeLog(LogEntry{Level: "error", Action: "web.aws." + command, Operation: "aws." + command, Source: "web", Phase: "validate", ErrorCode: "validation_error", Message: "invalid json body"})
@@ -2181,6 +2182,14 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 			}
 		}
 		args := []string{"aws", command, req.Profile}
+		if req.Confirm && command == "open" && req.CatalogPlan != "" {
+			if !validMacCatalogPlanToken(req.CatalogPlan) {
+				writeWebError(w, http.StatusBadRequest, "invalid Mac catalog preview token")
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), macCatalogPlanKey{}, req.CatalogPlan))
+			args = append(args, "--catalog-plan", req.CatalogPlan)
+		}
 		if req.Confirm {
 			args = append(args, "--confirm")
 		}
@@ -2904,6 +2913,9 @@ func (a App) prepareAWSJobForResolvedProfile(ctx context.Context, configPath, co
 		job.ActorName = op.Actor.MemberName
 	}
 	job.Command = []string{executable, "aws", command, profile.Name, "--confirm", "--config", configPath}
+	if token := macCatalogPlanToken(ctx); command == "open" && token != "" {
+		job.Command = append(job.Command, "--catalog-plan", token)
+	}
 	job.Notify = notify
 	job.CleanupPaths = append([]string(nil), cleanupPaths...)
 	created, err = a.JobManager.Create(job)

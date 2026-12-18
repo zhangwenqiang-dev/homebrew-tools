@@ -83,6 +83,9 @@ func (s AWSService) AdoptHost(ctx context.Context, profile Profile, hostID strin
 	return plan, AWSAdoptResult{TaggedResources: []string{host.HostID}, Tags: tags}, nil
 }
 func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCreateResult, error) {
+	if macCatalogPlanToken(ctx) != "" && s.ReadMacCatalog == nil {
+		return MacPlan{}, AWSCreateResult{}, fmt.Errorf("Mac catalog selection is disabled; generate a new preview")
+	}
 	plan, err := s.Plan(profile)
 	if err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
@@ -96,7 +99,28 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 	}
 	var lastErr error
 	var attempts []AWSCreateAttempt
-	candidates := createCandidates(ctx, client, plan, profile.AWS)
+	candidates, err := s.newMacCandidates(ctx, client, plan, profile.AWS)
+	if err != nil {
+		return MacPlan{}, AWSCreateResult{}, err
+	}
+	if s.ReadMacCatalog != nil {
+		if macCatalogPlanToken(ctx) != candidates[0].CatalogToken {
+			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("Mac selection changed or was not confirmed; generate a new preview")
+		}
+		candidates = candidates[:1]
+		status, err := client.DescribeStatus(ctx, plan)
+		if err != nil {
+			return MacPlan{}, AWSCreateResult{}, err
+		}
+		if action := AWSOpenAction(status); action.Kind != "create" {
+			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("Mac resource state changed: %s; generate a new preview", action.Detail)
+		}
+		if real, ok := client.(RealAWSClient); ok {
+			if err := real.verifyMacCatalogAMI(ctx, candidates[0]); err != nil {
+				return MacPlan{}, AWSCreateResult{}, err
+			}
+		}
+	}
 	for _, candidate := range candidates {
 		attempt := candidate
 		if attempt.Status != "candidate" {
@@ -164,7 +188,8 @@ func (s AWSService) CreateCandidates(ctx context.Context, profile Profile) (MacP
 	if err != nil {
 		return MacPlan{}, nil, err
 	}
-	return plan, createCandidates(ctx, client, plan, profile.AWS), nil
+	candidates, err := s.newMacCandidates(ctx, client, plan, profile.AWS)
+	return plan, candidates, err
 }
 func createCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg AWSConfig) []AWSCreateAttempt {
 	quotas, quotaErr := client.DedicatedHostQuotas(ctx, plan.InstanceTypePriority)

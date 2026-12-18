@@ -2189,6 +2189,11 @@ cm local-agent start</pre>
         status.textContent = catalogs.length ? "" : "暂无同步记录。";
         output.innerHTML = catalogs.map((record) => {
           const snapshot = record.snapshot;
+          const hosts = (snapshot?.hosts || []).map((host) => `<tr>
+            <td>${escapeHTML(host.instance_type)}</td><td>${escapeHTML(host.architecture)}</td>
+            <td>${escapeHTML(host.min_version || "待核实")}</td>
+            <td>${escapeHTML(host.zone_ids.join(", "))}</td><td>${escapeHTML(host.usd_per_hour ?? "—")}</td>
+          </tr>`).join("");
           const rows = (snapshot?.images || []).map((image) => `<tr>
             <td>${escapeHTML(image.version)}</td><td>${escapeHTML(image.architecture)}</td>
             <td><code>${escapeHTML(image.id)}</code></td><td>${escapeHTML(image.created_at || "—")}</td>
@@ -2200,6 +2205,10 @@ cm local-agent start</pre>
             ${record.error ? '<p role="alert">最近同步失败'
               + (record.attempted_at ? '（' + escapeHTML(formatBeijingTime(new Date(record.attempted_at))) + ' 北京时间）' : '')
               + '：' + escapeHTML(record.error) + '</p>' : ''}
+            ${snapshot?.pricing_error ? '<p role="alert">主机报价同步失败：' + escapeHTML(snapshot.pricing_error) + '</p>' : ''}
+            ${hosts ? `<div class="table-responsive"><table class="table">
+              <thead><tr><th>机型</th><th>架构</th><th>最低 macOS 版本</th><th>可用区</th><th>按需 USD/小时</th></tr></thead>
+              <tbody>${hosts}</tbody></table></div>` : ""}
             ${rows ? `<div class="table-responsive"><table class="table">
               <thead><tr><th>macOS 版本</th><th>架构</th><th>AMI</th><th>创建时间（UTC）</th></tr></thead>
               <tbody>${rows}</tbody></table></div>` : ""}
@@ -2944,7 +2953,7 @@ cm local-agent start</pre>
         try {
           body = await api("/api/aws/" + command, {
             method: "POST",
-            body: JSON.stringify({ profile: p.name, confirm, background: confirm && state.settings.background_confirm !== false, notify: true, owner_email: ownerEmail })
+            body: JSON.stringify({ profile: p.name, confirm, background: confirm && state.settings.background_confirm !== false, notify: true, owner_email: ownerEmail, catalog_plan: confirm ? state.pendingAWS?.catalogPlan : undefined })
           });
         } catch (err) {
           const operation = command === "open" ? "打开 Mac" : "释放 Mac";
@@ -3005,7 +3014,7 @@ cm local-agent start</pre>
         });
         const outputText = (body.output || "") + (body.error || "");
         setOutput(outputText);
-        state.pendingAWS = { command, profile: p.name, previewSucceeded: true };
+        state.pendingAWS = { command, profile: p.name, previewSucceeded: true, catalogPlan: outputText.match(/^Catalog plan: ([a-f0-9]{64})$/m)?.[1] };
         showAWSConfirm(command, p, outputText);
         setStatus(command === "open" ? "打开预览完成" : "释放预览完成");
         await Promise.all([refreshStatus(p.name, false), loadEvents(false)]);

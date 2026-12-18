@@ -271,12 +271,18 @@ func formatAWSCreateAttemptTable(title string, attempts []AWSCreateAttempt) stri
 		return ""
 	}
 	rows := make([][]string, 0, len(attempts)+1)
-	rows = append(rows, []string{"AZ", "INSTANCE TYPE", "AMI", "SUBNET", "RESULT", "DETAIL"})
+	rows = append(rows, []string{"AZ", "INSTANCE TYPE", "MACOS", "AMI", "USD/HOUR", "SUBNET", "RESULT", "DETAIL"})
 	for _, attempt := range attempts {
+		price := "-"
+		if attempt.USDPerHour > 0 {
+			price = fmt.Sprintf("%g", attempt.USDPerHour)
+		}
 		rows = append(rows, []string{
 			emptyTableValue(attempt.AvailabilityZoneID),
 			emptyTableValue(attempt.InstanceType),
+			emptyTableValue(attempt.MacOSVersion),
 			emptyTableValue(attempt.AMI),
+			price,
 			emptyTableValue(attempt.SubnetID),
 			emptyTableValue(attempt.Status),
 			emptyTableValue(attempt.Detail),
@@ -284,6 +290,9 @@ func formatAWSCreateAttemptTable(title string, attempts []AWSCreateAttempt) stri
 	}
 	var b strings.Builder
 	fmt.Fprintln(&b, title)
+	if attempts[0].CatalogToken != "" {
+		fmt.Fprintf(&b, "Catalog plan: %s\n", attempts[0].CatalogToken)
+	}
 	fmt.Fprint(&b, formatRows(rows))
 	return b.String()
 }

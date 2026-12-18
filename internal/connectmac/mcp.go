@@ -161,7 +161,7 @@ func (s MCPServer) handleTool(ctx context.Context, params json.RawMessage) (inte
 	case "cm_forget_host":
 		return s.mcpForgetHost(ctx, cfg, call.Arguments)
 	case "cm_aws_plan":
-		return s.mcpAWSPlan(cfg, call.Arguments)
+		return s.mcpAWSPlan(ctx, cfg, call.Arguments)
 	case "cm_aws_capacity":
 		return s.mcpAWSCapacity(ctx, cfg, call.Arguments)
 	case "cm_aws_status":

@@ -7,10 +7,18 @@ import (
 	"strings"
 )
 
-func (s MCPServer) mcpAWSPlan(cfg Config, args map[string]interface{}) (interface{}, error) {
-	plan, err := s.mcpMacPlan(cfg, args)
+func (s MCPServer) mcpAWSPlan(ctx context.Context, cfg Config, args map[string]interface{}) (interface{}, error) {
+	profile, plan, err := s.mcpMacProfilePlan(cfg, args)
 	if err != nil {
 		return mcpUserError("aws_plan", err), nil
+	}
+	if s.App.AWSService.ReadMacCatalog != nil {
+		_, candidates, err := s.App.AWSService.CreateCandidates(ctx, profile)
+		if err != nil {
+			return nil, err
+		}
+		plan.SelectedInstanceType, plan.SelectedAMI = candidates[0].InstanceType, candidates[0].AMI
+		return mcpText(FormatMacPlan(plan) + FormatAWSCreateCandidates(candidates)), nil
 	}
 	return mcpText(FormatMacPlan(plan)), nil
 }
@@ -61,10 +69,19 @@ func (s MCPServer) mcpAWSCreateMac(ctx context.Context, cfg Config, args map[str
 		return mcpTextData(missingMCPInputText(profile, true), mcpMissingInputData(profile, missing)), nil
 	}
 	text := FormatMacPlan(plan)
+	if !boolArg(args, "confirm") && s.App.AWSService.ReadMacCatalog != nil {
+		_, candidates, err := s.App.AWSService.CreateCandidates(ctx, profile)
+		if err != nil {
+			return nil, err
+		}
+		plan.SelectedInstanceType, plan.SelectedAMI = candidates[0].InstanceType, candidates[0].AMI
+		return mcpTextData(FormatMacPlan(plan)+FormatAWSCreateCandidates(candidates),
+			map[string]interface{}{"catalog_plan": candidates[0].CatalogToken}), nil
+	}
 	if !boolArg(args, "confirm") {
 		return mcpText(text + "Preview only. Call again with confirm=true to execute AWS creation."), nil
 	}
-	_, result, err := s.App.AWSService.Create(ctx, profile)
+	_, result, err := s.App.AWSService.Create(context.WithValue(ctx, macCatalogPlanKey{}, stringArg(args, "catalog_plan", "")), profile)
 	if err != nil {
 		return mcpText(text + awsStoppedMessage("AWS create", err)), nil
 	}
@@ -103,7 +120,11 @@ func (s MCPServer) mcpAWSOpenMacByEmail(ctx context.Context, cfg Config, args ma
 	}
 	text := fmt.Sprintf("Resolved Apple account %s -> profile %s\n", email, profile.Name) + FormatAWSOpenPreviewWithCandidates(plan, status, candidates)
 	if !boolArg(args, "confirm") {
-		return mcpTextData(text+"Preview only. Call again with confirm=true to open or wait for this Mac.", mcpAWSStatusData(profile, plan, status, false)), nil
+		data := mcpAWSStatusData(profile, plan, status, false)
+		if len(candidates) > 0 && candidates[0].CatalogToken != "" {
+			data["catalog_plan"] = candidates[0].CatalogToken
+		}
+		return mcpTextData(text+"Preview only. Call again with confirm=true to open or wait for this Mac.", data), nil
 	}
 	switch action.Kind {
 	case "ready":
@@ -117,6 +138,9 @@ func (s MCPServer) mcpAWSOpenMacByEmail(ctx context.Context, cfg Config, args ma
 		}
 		return mcpTextData(text+FormatAWSReadyStatus(plan, readyStatus), mcpAWSStatusData(profile, plan, readyStatus, true)), nil
 	case "launch-on-host":
+		if stringArg(args, "catalog_plan", "") != "" {
+			return nil, fmt.Errorf("a reusable host appeared after the preview; generate a new preview")
+		}
 		_, result, err := s.App.AWSService.LaunchOnHost(ctx, profile, action.HostID)
 		if err != nil {
 			data := mcpAWSStatusData(profile, plan, status, true)
@@ -131,7 +155,7 @@ func (s MCPServer) mcpAWSOpenMacByEmail(ctx context.Context, cfg Config, args ma
 		}
 		return mcpTextData(text+FormatAWSCreateResult(plan, result)+FormatAWSReadyStatus(plan, readyStatus), mcpAWSStatusData(profile, plan, readyStatus, true)), nil
 	case "create":
-		_, result, err := s.App.AWSService.Create(ctx, profile)
+		_, result, err := s.App.AWSService.Create(context.WithValue(ctx, macCatalogPlanKey{}, stringArg(args, "catalog_plan", "")), profile)
 		if err != nil {
 			data := mcpAWSStatusData(profile, plan, status, true)
 			data["error"] = err.Error()
@@ -270,10 +294,6 @@ func (s MCPServer) mcpAWSDestroyMacByEmail(ctx context.Context, cfg Config, args
 	args = cloneArgs(args)
 	args["profile"] = profile.Name
 	return s.mcpAWSDestroyMac(ctx, cfg, args)
-}
-func (s MCPServer) mcpMacPlan(cfg Config, args map[string]interface{}) (MacPlan, error) {
-	_, plan, err := s.mcpMacProfilePlan(cfg, args)
-	return plan, err
 }
 func (s MCPServer) mcpMacProfilePlan(cfg Config, args map[string]interface{}) (Profile, MacPlan, error) {
 	profile, err := requireMCPProfile(cfg, args)

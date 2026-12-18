@@ -55,3 +55,11 @@
 - [macOS AMI 公共参数](https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-public-parameters-ami.html)
 - [EC2 Mac 实例](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-mac-instances.html)
 - [EC2 macOS AMI 发布说明](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/macos-ami-overview.html)
+
+## 目录选型启用方式
+
+服务端和其后台任务运行环境设置 `CONNECTMAC_MAC_CATALOG_SELECTION=1` 后，创建预览使用 MySQL 中带可用区和报价的目录。升级后需要至少一次成功刷新，上一版本的目录没有机型或价格字段。CLI 和 MCP 若启用相同变量，需要访问同一个服务端 MySQL 目录。固定 AMI 配置继续支持原有操作模式。
+
+目录同步账户需要 `pricing:GetProducts`，同时保留现有 EC2 只读查询权限。报价取 AWS Price List 在绑定 Region 的公开按需 Dedicated Host USD 小时价；目录没有可靠报价或版本下限的机型仅供查看。M3 Ultra 和 M4 Max 的版本下限仍待核实。实例机型和 AMI 的支持范围不能替代已分配主机的固件检查。
+
+使用 `cm aws open <profile>` 读取预览，确认时把显示的 token 通过 `--catalog-plan` 传入。网页自动传递 token，MCP 使用 `catalog_plan` 字段。重新核对发现所选机型、AMI、价格或资源状态变化时，停止并重新预览。目录模式下本次只尝试已确认的第一候选。

@@ -44,6 +44,13 @@ func (a App) runAWS(ctx context.Context, cfg Config, args []string, configPath s
 		switch arg {
 		case "--confirm":
 			confirm = true
+		case "--catalog-plan":
+			i++
+			if i >= len(args) || !validMacCatalogPlanToken(args[i]) {
+				fmt.Fprintln(a.Err, "--catalog-plan requires the token shown in the Mac selection preview")
+				return 2
+			}
+			ctx = context.WithValue(ctx, macCatalogPlanKey{}, args[i])
 		case "--background":
 			background = true
 		case "--notify":
@@ -118,6 +125,16 @@ func (a App) runAWSProfileCommand(ctx context.Context, cfg Config, command, prof
 	}
 	switch command {
 	case "plan":
+		if a.AWSService.ReadMacCatalog != nil {
+			_, candidates, err := a.AWSService.CreateCandidates(ctx, profile)
+			if err != nil {
+				fmt.Fprintln(a.Err, err)
+				return 1
+			}
+			plan.SelectedInstanceType, plan.SelectedAMI = candidates[0].InstanceType, candidates[0].AMI
+			fmt.Fprint(a.Out, FormatMacPlan(plan), FormatAWSCreateCandidates(candidates))
+			return 0
+		}
 		fmt.Fprint(a.Out, FormatMacPlan(plan))
 		return 0
 	case "capacity":
@@ -131,6 +148,16 @@ func (a App) runAWSProfileCommand(ctx context.Context, cfg Config, command, prof
 	case "open":
 		return a.runAWSOpen(ctx, profile, plan, confirm)
 	case "create":
+		if a.AWSService.ReadMacCatalog != nil && !confirm {
+			_, candidates, err := a.AWSService.CreateCandidates(ctx, profile)
+			if err != nil {
+				fmt.Fprintln(a.Err, err)
+				return 1
+			}
+			plan.SelectedInstanceType, plan.SelectedAMI = candidates[0].InstanceType, candidates[0].AMI
+			fmt.Fprint(a.Out, FormatMacPlan(plan), FormatAWSCreateCandidates(candidates))
+			return 0
+		}
 		fmt.Fprint(a.Out, FormatMacPlan(plan))
 		if !confirm {
 			fmt.Fprintln(a.Out, "Preview only. Run again with --confirm to execute AWS creation.")
@@ -610,6 +637,10 @@ func (a App) runAWSOpen(ctx context.Context, profile Profile, plan MacPlan, conf
 		fmt.Fprint(a.Out, FormatAWSReadyStatus(plan, readyStatus))
 		return 0
 	case "launch-on-host":
+		if macCatalogPlanToken(ctx) != "" {
+			fmt.Fprintln(a.Err, "a reusable host appeared after the preview; generate a new preview")
+			return 1
+		}
 		_, result, err := a.AWSService.LaunchOnHost(ctx, profile, action.HostID)
 		if err != nil {
 			fmt.Fprint(a.Err, awsStoppedMessage("aws launch-on-host", err))
