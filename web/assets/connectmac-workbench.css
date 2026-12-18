@@ -302,8 +302,25 @@ summary:focus-visible,
     padding: 12px;
   }
 
+  #profilesView .profile-table-scroll {
+    overflow-x: visible;
+  }
+
+  #profilesView .profile-table-scroll table,
+  #profilesView .profile-table-scroll tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  #profilesView .profile-table-scroll thead {
+    display: none;
+  }
+
   #profilesView .profile-home-row {
     display: grid;
+    width: 100%;
+    border-bottom: var(--bs-border-width) solid var(--bs-border-color);
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px 12px;
     padding: 10px 12px;
@@ -312,7 +329,11 @@ summary:focus-visible,
   #profilesView .profile-home-row > td {
     min-height: 0;
     display: block;
+    width: auto;
     padding: 3px 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 
   #profilesView .profile-home-row > td::before {
@@ -348,6 +369,7 @@ summary:focus-visible,
     grid-column: 2;
     grid-row: 1 / span 5;
     align-self: center;
+    justify-self: end;
   }
 
   #profilesView .profile-workbench-entry {

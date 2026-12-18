@@ -6,7 +6,7 @@
   <title>ConnectMac</title>
   <link rel="icon" type="image/svg+xml" href="assets/connectmac-mark.svg">
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="assets/connectmac-workbench.css">
+  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=2">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
   <script src="/vendor/xterm/xterm.js"></script>
   <style>
@@ -436,7 +436,7 @@
     }
     .app-layout.container-fluid { width: 100%; max-width: 2400px; margin-inline: auto; }
     .table-scroll { min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; }
-    .profile-table-scroll table { min-width: 960px; }
+    .profile-table-scroll table { min-width: 48rem; }
     .member-table-scroll table { min-width: 900px; }
     .picker-card { min-width: 0; max-width: calc(100vw - 36px); }
     .profile-form-grid { min-height: 0; }
@@ -453,7 +453,7 @@
       .section-head { align-items: stretch; flex-direction: column; }
       .toolbar, .row-actions { width: 100%; }
       .toolbar input, .toolbar select, .toolbar button { width: 100%; }
-      .profile-table-scroll table, .member-table-scroll table { min-width: 0; }
+      .member-table-scroll table { min-width: 0; }
       .table-scroll { overflow-x: visible; }
       table, thead, tbody, tr, th, td { display: block; width: 100%; }
       thead { display: none; }
@@ -517,12 +517,6 @@
     .row-actions { gap: 8px; }
     .member-actions { gap: 12px; }
     @media (min-width: 981px) {
-      #profilesView thead th:nth-child(1) { width: 22% !important; }
-      #profilesView thead th:nth-child(2) { width: 22% !important; }
-      #profilesView thead th:nth-child(3) { width: 16% !important; }
-      #profilesView thead th:nth-child(4) { width: 14% !important; }
-      #profilesView thead th:nth-child(5) { width: 14% !important; }
-      #profilesView thead th:nth-child(6) { width: 12% !important; }
       #profilesView .row-actions { flex-wrap: nowrap; }
     }
     .pill, .badge { border: 1px solid #dfe5ee; }
@@ -536,7 +530,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=2">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -828,7 +822,7 @@ cm local-agent start</pre>
               <span id="profileLastUpdated" class="profile-last-updated" aria-live="polite">状态尚未更新</span>
             </div>
             <div class="toolbar">
-              <input id="search" class="form-control form-control-sm w-auto" aria-label="搜索 Profile、Apple 邮箱或 Region" placeholder="搜索 profile / Apple / region">
+              <input id="search" class="form-control form-control-sm profile-search" aria-label="搜索 Profile、Apple 邮箱或 Region" placeholder="搜索 Profile / 邮箱 / Region">
               <select id="statusFilter" class="form-select form-select-sm w-auto" aria-label="Profile 状态筛选">
                 <option value="">全部状态</option>
                 <option value="ready">ready</option>
@@ -845,12 +839,12 @@ cm local-agent start</pre>
             <table class="table table-hover align-middle mb-0">
               <thead>
                 <tr>
-                  <th style="width: 22%">Profile</th>
-                  <th style="width: 22%">Apple</th>
-                  <th style="width: 16%">负责人</th>
-                  <th style="width: 14%">Region</th>
-                  <th style="width: 14%">状态</th>
-                  <th style="width: 12%">操作</th>
+                  <th scope="col" style="width: 21%">Profile</th>
+                  <th scope="col" style="width: 25%">Apple</th>
+                  <th scope="col" style="width: 12%">负责人</th>
+                  <th scope="col" style="width: 13%">Region</th>
+                  <th scope="col" style="width: 13%">状态</th>
+                  <th scope="col" style="width: 16%">操作</th>
                 </tr>
               </thead>
               <tbody id="profiles"></tbody>

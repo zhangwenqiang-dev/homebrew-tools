@@ -205,3 +205,23 @@
 .cm-admin-view .workbench-actions .btn {
   justify-content: center;
 }
+
+#profilesView .profile-search {
+  width: clamp(12rem, 22vw, 18rem);
+}
+
+@media (max-width: 820px) {
+  #profilesView > .section-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #profilesView > .section-head .toolbar {
+    width: 100%;
+  }
+
+  #profilesView .profile-search {
+    flex: 1 1 12rem;
+    width: auto;
+  }
+}
