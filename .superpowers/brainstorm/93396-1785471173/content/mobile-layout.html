@@ -1,0 +1,94 @@
+<h2>移动端布局</h2>
+<p class="subtitle">手机用于查看状态和管理 AWS 生命周期。本地连接、VNC、传输只在桌面端出现。</p>
+
+<div style="display:flex;justify-content:center;gap:28px;align-items:flex-start;flex-wrap:wrap">
+  <div>
+    <h3 style="text-align:center">首页</h3>
+    <div class="mockup" style="width:360px;min-height:640px">
+      <div class="mockup-header" style="display:flex;justify-content:space-between;align-items:center">
+        <strong>ConnectMac</strong>
+        <button class="mock-button" aria-label="账户">张</button>
+      </div>
+      <div class="mockup-body" style="padding:12px">
+        <div style="display:flex;gap:8px">
+          <div class="placeholder" style="flex:1">搜索 Profile / Apple</div>
+          <button class="mock-button">筛选</button>
+        </div>
+
+        <div style="border:1px solid #d8e0ec;border-radius:8px;padding:14px;margin-top:12px">
+          <div style="display:flex;justify-content:space-between;gap:12px">
+            <strong>iossupport-usw2</strong>
+            <span style="color:#16723b;font-weight:700">● 已就绪</span>
+          </div>
+          <div style="font-size:13px;color:#667085;margin-top:5px">iossupport@unrealtechai.com</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <span style="font-size:13px;color:#667085">us-west-2 · 负责人未设置</span>
+            <button class="mock-button">管理</button>
+          </div>
+        </div>
+
+        <div style="border:1px solid #d8e0ec;border-radius:8px;padding:14px;margin-top:10px">
+          <div style="display:flex;justify-content:space-between;gap:12px">
+            <strong>operations-use2</strong>
+            <span style="color:#475467;font-weight:700">● 已停止</span>
+          </div>
+          <div style="font-size:13px;color:#667085;margin-top:5px">operations@eonebill.ai</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <span style="font-size:13px;color:#667085">us-east-2</span>
+            <button class="mock-button">管理</button>
+          </div>
+        </div>
+
+        <div style="text-align:center;color:#667085;font-size:13px;margin-top:14px">最后更新：刚刚</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <h3 style="text-align:center">Profile 操作页</h3>
+    <div class="mockup" style="width:360px;min-height:640px">
+      <div class="mockup-header">
+        <strong>iossupport-usw2</strong>
+        <div style="font-size:13px;color:#667085;margin-top:4px">iossupport@unrealtechai.com</div>
+      </div>
+      <div class="mockup-body" style="padding:12px 12px 90px">
+        <div style="display:flex;justify-content:space-between;align-items:center;border:1px solid #d8e0ec;border-radius:8px;padding:14px">
+          <div>
+            <div style="font-size:13px;color:#667085">当前状态</div>
+            <strong style="display:block;margin-top:4px">Mac 已可使用</strong>
+          </div>
+          <span style="color:#16723b;font-weight:700">● 已就绪</span>
+        </div>
+
+        <div style="border:1px solid #d8e0ec;border-radius:8px;padding:14px;margin-top:10px">
+          <div style="font-size:13px;color:#667085">负责人</div>
+          <strong style="display:block;margin-top:4px">未设置</strong>
+          <div style="font-size:13px;color:#667085;margin-top:12px">释放提醒</div>
+          <strong style="display:block;margin-top:4px">8 月 1 日 16:00</strong>
+        </div>
+
+        <button class="mock-button" style="width:100%;margin-top:10px">延长提醒</button>
+        <button class="mock-button" style="width:100%;margin-top:8px">查看事件</button>
+
+        <details style="margin-top:12px;border:1px solid #d8e0ec;border-radius:8px;padding:12px">
+          <summary style="font-weight:700">技术详情</summary>
+          <div style="margin-top:10px;color:#667085;font-size:13px">Decision: ready<br>Ready: true<br>Public IP: 54.190.87.133</div>
+        </details>
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:0;padding:12px;background:white;border-top:1px solid #d8e0ec;display:flex;gap:8px">
+        <button class="mock-button" style="flex:1;color:#b42318">释放</button>
+        <button class="mock-button" style="flex:2;background:#246bfe;color:white">刷新状态</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="max-width:900px;margin:24px auto 0;border:1px solid #d8e0ec;border-radius:8px;padding:16px">
+  <strong>移动端规则</strong>
+  <p style="margin:8px 0 0;color:#596579">卡片只显示一次 Apple 邮箱；状态和管理入口位于首屏；主要动作固定在底部；危险操作仍需确认弹窗；桌面本地能力不显示空按钮。</p>
+</div>
+
+<div style="display:flex;justify-content:center;gap:12px;margin-top:24px">
+  <button class="mock-button" data-choice="approve-mobile" onclick="toggleSelect(this)" style="background:#246bfe;color:white">认可移动端布局</button>
+  <button class="mock-button" data-choice="revise-mobile" onclick="toggleSelect(this)">需要调整</button>
+</div>

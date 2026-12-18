@@ -1,0 +1,104 @@
+<h2>状态与操作模型</h2>
+<p class="subtitle">同一个 Profile 页面随状态切换主操作。按钮位置保持稳定，减少用户重新寻找入口。</p>
+
+<div class="cards" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+  <div class="card">
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">已停止</h3>
+        <span style="padding:5px 9px;border-radius:999px;background:#edf0f5;color:#475467">stopped</span>
+      </div>
+      <p><strong>当前建议：</strong>这台 Mac 尚未运行。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="mock-button" style="background:#246bfe;color:white">打开</button>
+        <button class="mock-button" disabled style="opacity:.45">连接</button>
+        <button class="mock-button" disabled style="opacity:.45">VNC</button>
+        <button class="mock-button" disabled style="opacity:.45">传输</button>
+      </div>
+      <div style="margin-top:10px;font-size:13px;color:#667085">禁用原因：Mac 尚未就绪</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">正在打开</h3>
+        <span style="padding:5px 9px;border-radius:999px;background:#fff0c7;color:#8a5200">creating</span>
+      </div>
+      <p><strong>当前建议：</strong>后台任务正在创建资源并等待 AWS 检查。</p>
+      <div style="height:8px;border-radius:4px;background:#e7ecf4;overflow:hidden"><div style="width:58%;height:100%;background:#246bfe"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:7px;font-size:13px;color:#667085"><span>等待实例状态检查</span><span>07:42</span></div>
+      <button class="mock-button" style="margin-top:12px">查看任务详情</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">已就绪</h3>
+        <span style="padding:5px 9px;border-radius:999px;background:#dff7e7;color:#16723b">ready</span>
+      </div>
+      <p><strong>当前建议：</strong>Mac 已可使用，优先展示本地连接入口。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="mock-button" style="background:#246bfe;color:white">连接</button>
+        <button class="mock-button">VNC</button>
+        <button class="mock-button">传输</button>
+        <button class="mock-button">延长提醒</button>
+        <button class="mock-button" style="color:#b42318">释放</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">正在释放</h3>
+        <span style="padding:5px 9px;border-radius:999px;background:#fff0c7;color:#8a5200">releasing</span>
+      </div>
+      <p><strong>当前建议：</strong>正在终止实例并等待 Host 可释放。</p>
+      <div style="height:8px;border-radius:4px;background:#e7ecf4;overflow:hidden"><div style="width:72%;height:100%;background:#d97706"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:7px;font-size:13px;color:#667085"><span>等待 Dedicated Host</span><span>最长持续 1 小时</span></div>
+      <button class="mock-button" style="margin-top:12px">查看释放进度</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">受阻</h3>
+        <span style="padding:5px 9px;border-radius:999px;background:#fee4e2;color:#b42318">blocked</span>
+      </div>
+      <p><strong>无法继续：</strong>Host 仍为 pending，系统已停止自动操作。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="mock-button" style="background:#246bfe;color:white">重新检查</button>
+        <button class="mock-button">查看错误详情</button>
+      </div>
+      <div style="margin-top:10px;font-size:13px;color:#667085">不会自动创建其他 Host，也不会终止 EC2。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">状态未知</h3>
+        <span style="padding:5px 9px;border-radius:999px;background:#edf0f5;color:#475467">unknown</span>
+      </div>
+      <p><strong>当前建议：</strong>先恢复状态数据，再允许资源操作。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="mock-button" style="background:#246bfe;color:white">刷新状态</button>
+        <button class="mock-button">诊断配置</button>
+      </div>
+      <div style="margin-top:10px;font-size:13px;color:#667085">打开、释放、连接、VNC、传输均暂时不可用。</div>
+    </div>
+  </div>
+</div>
+
+<div style="margin:22px auto 0;max-width:900px;border:1px solid #d8e0ec;border-radius:8px;padding:16px">
+  <strong>统一规则</strong>
+  <p style="margin:8px 0 0;color:#596579">进行中状态只显示任务进度；未知状态只允许检查；可执行按钮的位置固定；禁用原因直接显示，不依赖鼠标悬停。</p>
+</div>
+
+<div style="display:flex;justify-content:center;gap:12px;margin-top:24px">
+  <button class="mock-button" data-choice="approve-state-model" onclick="toggleSelect(this)" style="background:#246bfe;color:white">认可状态规则</button>
+  <button class="mock-button" data-choice="revise-state-model" onclick="toggleSelect(this)">需要调整</button>
+</div>

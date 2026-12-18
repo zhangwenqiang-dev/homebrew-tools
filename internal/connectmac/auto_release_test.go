@@ -773,6 +773,55 @@ func TestAutoReleaseAtomicClaimLosesToExtension(t *testing.T) {
 	}
 }
 
+func TestAutoReleaseProfileEmailCase(t *testing.T) {
+	now := time.Date(2026, 11, 25, 8, 55, 4, 0, time.UTC)
+	for _, email := range []string{" APPLE@example.com ", "other@example.com"} {
+		t.Run(email, func(t *testing.T) {
+			store := newAutoReleaseTestStore(scheduledAutoRelease(now))
+			coordinator, _, starts := newAutoReleaseTestCoordinator(now, store)
+			coordinator.ResolveProfile = func(context.Context, ReleaseReminder) (Profile, error) {
+				profile := autoReleaseTestProfile()
+				profile.AWS.AccountEmail = email
+				return profile, nil
+			}
+			coordinator.Status = func(context.Context, Profile) (AWSStatus, error) {
+				host := autoReleaseTestHost("available")
+				for i := range host.Tags {
+					if host.Tags[i].Key == "cm-account-email" {
+						host.Tags[i].Value = email
+					}
+				}
+				return AWSStatus{Hosts: []DedicatedHostStatus{host}}, nil
+			}
+			if err := coordinator.Scan(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if email == "other@example.com" {
+				if len(*starts) != 0 || store.get("mac").AutoReleaseState != ReleaseReminderAutoReleaseStateFailed {
+					t.Fatal("different account was not blocked")
+				}
+			} else if len(*starts) != 1 || store.get("mac").AutoReleaseState != ReleaseReminderAutoReleaseStateRunning {
+				t.Fatalf("case-only account difference blocked destroy: starts=%d", len(*starts))
+			}
+		})
+	}
+}
+
+func TestAutoReleaseJobEmailCase(t *testing.T) {
+	now := time.Date(2026, 11, 25, 8, 55, 4, 0, time.UTC)
+	reminder := runningAutoRelease(now)
+	for _, email := range []string{" APPLE@example.com ", "other@example.com"} {
+		job := Job{Type: "aws-destroy", Profile: reminder.ProfileName, AppleEmail: email, StartedAt: now, Status: JobStatusSuccess}
+		want := email != "other@example.com"
+		if _, found := latestDestroyJob([]Job{job}, reminder); found != want {
+			t.Fatalf("latestDestroyJob(%q): found=%t", email, found)
+		}
+		if _, found := latestDestroyJobForCompletionChecks([]Job{job}, reminder); found != want {
+			t.Fatalf("latestDestroyJobForCompletionChecks(%q): found=%t", email, found)
+		}
+	}
+}
+
 func TestAutoReleaseRechecksPersistedCycleAfterStatusBeforeDestroy(t *testing.T) {
 	now := time.Date(2026, 7, 13, 8, 10, 0, 0, time.UTC)
 	for _, test := range []struct {
@@ -792,6 +841,12 @@ func TestAutoReleaseRechecksPersistedCycleAfterStatusBeforeDestroy(t *testing.T)
 		t.Run(test.name, func(t *testing.T) {
 			store := newAutoReleaseTestStore(scheduledAutoRelease(now))
 			coordinator, _, starts := newAutoReleaseTestCoordinator(now, store)
+			var rejected []AutoReleaseEvent
+			coordinator.Emit = func(event AutoReleaseEvent) {
+				if event.Action == "claim-rejected" {
+					rejected = append(rejected, event)
+				}
+			}
 			coordinator.Status = func(context.Context, Profile) (AWSStatus, error) {
 				store.mutate("mac", test.mutate)
 				return AWSStatus{Hosts: []DedicatedHostStatus{autoReleaseTestHost("available")}}, nil
@@ -802,6 +857,9 @@ func TestAutoReleaseRechecksPersistedCycleAfterStatusBeforeDestroy(t *testing.T)
 			}
 			if len(*starts) != 0 {
 				t.Fatalf("StartDestroy called after %s mutation", test.name)
+			}
+			if len(rejected) != 1 || !strings.Contains(rejected[0].Message, "pre-destroy recheck:") {
+				t.Fatalf("missing rejection diagnostic: %+v", rejected)
 			}
 		})
 	}

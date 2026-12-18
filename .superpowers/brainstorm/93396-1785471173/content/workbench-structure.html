@@ -1,0 +1,71 @@
+<h2>方案 B · 操作页信息结构</h2>
+<p class="subtitle">先确认页面骨架。这里不改变 AWS 流程，只调整信息出现的顺序和操作入口。</p>
+
+<div class="mockup" style="max-width:1120px;margin:0 auto 24px">
+  <div class="mockup-header" style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+    <div>
+      <strong>iossupport-usw2</strong>
+      <div style="font-size:13px;color:#667085;margin-top:4px">iossupport@unrealtechai.com · us-west-2</div>
+    </div>
+    <span style="padding:6px 10px;border-radius:999px;background:#dff7e7;color:#16723b;font-weight:700">● 已就绪</span>
+  </div>
+
+  <div class="mockup-body">
+    <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px">
+      <section style="border:1px solid #d8e0ec;border-radius:8px;padding:18px">
+        <div style="font-size:13px;color:#667085">当前建议</div>
+        <h3 style="margin:6px 0 6px">这台 Mac 已可使用</h3>
+        <p style="margin:0;color:#596579">负责人未设置。管理员可补充负责人，成员可直接连接。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">
+          <button class="mock-button" style="background:#246bfe;color:white">连接</button>
+          <button class="mock-button">VNC</button>
+          <button class="mock-button">传输</button>
+          <button class="mock-button">延长提醒</button>
+          <button class="mock-button" style="color:#b42318">释放</button>
+        </div>
+      </section>
+
+      <aside style="border:1px solid #d8e0ec;border-radius:8px;padding:18px">
+        <div style="font-size:13px;color:#667085">任务与提醒</div>
+        <div style="margin-top:10px;font-weight:700">暂无进行中的任务</div>
+        <div style="margin-top:12px;color:#596579;font-size:14px">释放提醒<br><strong style="color:#1d2939">8 月 1 日 16:00</strong></div>
+        <button class="mock-button" style="margin-top:14px">查看最近事件</button>
+      </aside>
+    </div>
+
+    <details style="margin-top:14px;border-top:1px solid #e4e9f1;padding-top:14px">
+      <summary style="cursor:pointer;font-weight:700">技术详情</summary>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px">
+        <div class="placeholder">Decision<br><strong>ready</strong></div>
+        <div class="placeholder">Ready<br><strong>true</strong></div>
+        <div class="placeholder">Public IP<br><strong>54.190.87.133</strong></div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <div class="card">
+    <div class="card-body">
+      <h3>1. 身份和状态</h3>
+      <p>Profile、Apple 邮箱、Region 与人类可读状态固定在顶部，不与操作按钮争抢空间。</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <h3>2. 当前任务</h3>
+      <p>中央区域说明“现在是什么情况、下一步能做什么”，按钮按状态变化。</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body">
+      <h3>3. 技术详情</h3>
+      <p>AWS 原始字段、Host、Instance、EIP 和请求 ID 默认收起，需要排错时展开。</p>
+    </div>
+  </div>
+</div>
+
+<div style="display:flex;justify-content:center;gap:12px;margin-top:24px">
+  <button class="mock-button" data-choice="approve-structure" onclick="toggleSelect(this)" style="background:#246bfe;color:white">认可这个结构</button>
+  <button class="mock-button" data-choice="revise-structure" onclick="toggleSelect(this)">需要调整</button>
+</div>

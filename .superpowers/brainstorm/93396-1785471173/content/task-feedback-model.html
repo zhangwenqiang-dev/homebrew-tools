@@ -1,0 +1,83 @@
+<h2>任务反馈与错误处理</h2>
+<p class="subtitle">操作结果不再只靠一次性弹窗。后台任务、页面刷新和最终通知使用同一个任务状态。</p>
+
+<div class="mockup" style="max-width:1080px;margin:0 auto 22px">
+  <div class="mockup-header" style="display:flex;justify-content:space-between;align-items:center">
+    <div>
+      <strong>iossupport-usw2</strong>
+      <div style="font-size:13px;color:#667085;margin-top:4px">正在释放 Mac</div>
+    </div>
+    <span style="padding:6px 10px;border-radius:999px;background:#fff0c7;color:#8a5200;font-weight:700">releasing</span>
+  </div>
+  <div class="mockup-body">
+    <div style="display:grid;grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);gap:16px">
+      <section style="border:1px solid #d8e0ec;border-radius:8px;padding:18px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+          <div>
+            <div style="font-size:13px;color:#667085">当前步骤</div>
+            <h3 style="margin:5px 0">等待 Dedicated Host 可释放</h3>
+            <p style="margin:0;color:#596579">EC2 已终止。系统会持续重试 Host 释放，最长 1 小时。</p>
+          </div>
+          <strong style="color:#8a5200">32 分钟</strong>
+        </div>
+        <div style="height:9px;border-radius:5px;background:#e7ecf4;overflow:hidden;margin-top:18px">
+          <div style="width:68%;height:100%;background:#d97706"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:7px;color:#667085;font-size:13px">
+          <span>下一次检查：18 秒后</span>
+          <span>已重试 4 次</span>
+        </div>
+      </section>
+
+      <aside style="border:1px solid #d8e0ec;border-radius:8px;padding:18px">
+        <div style="font-size:13px;color:#667085">任务记录</div>
+        <div style="margin-top:10px;font-weight:700">释放请求已受理</div>
+        <div style="font-size:13px;color:#667085;margin-top:4px">操作人：张文强</div>
+        <div style="font-size:13px;color:#667085;margin-top:4px">任务 ID：aws-7f21…</div>
+        <button class="mock-button" style="margin-top:14px">查看完整事件</button>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<div class="cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <div class="card">
+    <div class="card-body">
+      <h3>提交后</h3>
+      <div style="padding:12px;border-radius:8px;background:#eef4ff;color:#1849a9">
+        已提交打开任务，页面会自动更新进度。
+      </div>
+      <p>确认弹窗关闭，页面立即切换为任务状态，重复点击复用现有任务。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h3>完成后</h3>
+      <div style="padding:12px;border-radius:8px;background:#e8f8ee;color:#16723b">
+        Mac 已打开，可以连接。
+      </div>
+      <p>只有 AWS 最终状态为 <strong>ready</strong> 或 <strong>stopped</strong> 才显示成功，并发送企业微信通知。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h3>失败后</h3>
+      <div style="padding:12px;border-radius:8px;background:#fff0ef;color:#b42318">
+        Host 仍为 pending，释放暂未完成。
+      </div>
+      <p>先显示人类可读原因，再提供“复制技术详情”和请求 ID。高风险流程停止等待用户决定。</p>
+    </div>
+  </div>
+</div>
+
+<div style="max-width:900px;margin:22px auto 0;border:1px solid #d8e0ec;border-radius:8px;padding:16px">
+  <strong>持久化规则</strong>
+  <p style="margin:8px 0 0;color:#596579">任务存入服务端；刷新、重新登录或换浏览器后仍可恢复。页面每 10 秒局部刷新，状态变化时即时更新操作区。日志统一携带 request_id、job_id、profile 和操作人。</p>
+</div>
+
+<div style="display:flex;justify-content:center;gap:12px;margin-top:24px">
+  <button class="mock-button" data-choice="approve-feedback" onclick="toggleSelect(this)" style="background:#246bfe;color:white">认可反馈机制</button>
+  <button class="mock-button" data-choice="revise-feedback" onclick="toggleSelect(this)">需要调整</button>
+</div>

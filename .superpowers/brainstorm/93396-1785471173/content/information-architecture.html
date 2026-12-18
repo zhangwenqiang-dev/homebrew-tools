@@ -1,0 +1,94 @@
+<h2>页面职责与导航</h2>
+<p class="subtitle">让用户知道“去哪里完成什么事”，避免同一项配置在首页、Profile 和用户管理中重复出现。</p>
+
+<div class="mockup" style="max-width:1120px;margin:0 auto 22px">
+  <div class="mockup-header" style="display:flex;justify-content:space-between;align-items:center">
+    <strong>ConnectMac</strong>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:13px;color:#667085">本地 Agent 已连接</span>
+      <button class="mock-button">张文强 · admin</button>
+    </div>
+  </div>
+  <div class="mockup-body" style="display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;min-height:430px">
+    <nav style="border-right:1px solid #e4e9f1;padding-right:14px">
+      <button class="mock-button" style="width:100%;text-align:left;background:#eaf1ff;color:#175cd3">首页</button>
+      <button class="mock-button" style="width:100%;text-align:left;margin-top:8px">Profiles</button>
+      <button class="mock-button" style="width:100%;text-align:left;margin-top:8px">用户管理</button>
+      <div style="font-size:12px;color:#98a2b3;margin-top:18px">账号设置位于右上角头像</div>
+    </nav>
+
+    <main>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <div>
+          <h3 style="margin:0">首页</h3>
+          <p style="margin:5px 0 0;color:#667085">查看可用 Mac，并进入操作工作台。</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <div class="placeholder">搜索 Profile / Apple</div>
+          <button class="mock-button">筛选</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px">
+        <div style="border:1px solid #d8e0ec;border-radius:8px;padding:14px">
+          <div style="display:flex;justify-content:space-between"><strong>iossupport-usw2</strong><span style="color:#16723b">● 已就绪</span></div>
+          <div style="font-size:13px;color:#667085;margin-top:5px">iossupport@unrealtechai.com · us-west-2</div>
+          <button class="mock-button" style="margin-top:12px;background:#246bfe;color:white">进入工作台</button>
+        </div>
+        <div style="border:1px solid #d8e0ec;border-radius:8px;padding:14px">
+          <div style="display:flex;justify-content:space-between"><strong>operations-use2</strong><span style="color:#475467">● 已停止</span></div>
+          <div style="font-size:13px;color:#667085;margin-top:5px">operations@eonebill.ai · us-east-2</div>
+          <button class="mock-button" style="margin-top:12px">进入工作台</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <div class="card">
+    <div class="card-body">
+      <h3>首页 · 日常操作</h3>
+      <ul>
+        <li>显示当前成员可用的 Profile</li>
+        <li>状态、负责人、提醒摘要</li>
+        <li>进入状态驱动工作台</li>
+      </ul>
+      <p style="color:#667085">不在首页编辑 Profile 或成员权限。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h3>Profiles · 资源配置</h3>
+      <ul>
+        <li>新增、修改、停用 Profile</li>
+        <li>AWS 配置关联与状态</li>
+        <li>管理员查看全部 Profile</li>
+      </ul>
+      <p style="color:#667085">本地 PEM 路径仍留在成员电脑。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h3>用户管理 · 人与权限</h3>
+      <ul>
+        <li>成员增删改、密码与令牌</li>
+        <li>通过“配置”弹框分配 Profile</li>
+        <li>角色、启用状态和操作审计</li>
+      </ul>
+      <p style="color:#667085">页面不重复展示 Profile 管理列表。</p>
+    </div>
+  </div>
+</div>
+
+<div style="max-width:900px;margin:22px auto 0;border:1px solid #d8e0ec;border-radius:8px;padding:16px">
+  <strong>权限表现</strong>
+  <p style="margin:8px 0 0;color:#596579">管理员看到首页、Profiles、用户管理；普通成员只看到首页。无权限页面不出现在导航中，直接访问时返回清晰的权限说明并记录审计事件。</p>
+</div>
+
+<div style="display:flex;justify-content:center;gap:12px;margin-top:24px">
+  <button class="mock-button" data-choice="approve-ia" onclick="toggleSelect(this)" style="background:#246bfe;color:white">认可页面职责</button>
+  <button class="mock-button" data-choice="revise-ia" onclick="toggleSelect(this)">需要调整</button>
+</div>

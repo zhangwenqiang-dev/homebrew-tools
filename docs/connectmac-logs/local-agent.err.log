@@ -1,0 +1,124 @@
+rsync(29829): error: /Users/ec2-user/Library/Developer/Xcode/Archives/2026-07-17/PulseWatch\ 7-17-26\,\ 7.32 AM.xcarchive/dSYMs: (l)stat: No such file or directory
+rsync(58698): warning: receiver has empty file list: exiting
+rsync(58698): warning: child 58699 exited with status 23
+Timeout, server ec2-54-190-87-133.us-west-2.compute.amazonaws.com not responding.
+Read from remote host ec2-54-190-87-133.us-west-2.compute.amazonaws.com: Can't assign requested address
+client_loop: send disconnect: Broken pipe
+Connection to ec2-54-190-87-133.us-west-2.compute.amazonaws.com closed by remote host.
+client_loop: send disconnect: Broken pipe
+Timeout, server ec2-100-51-211-135.compute-1.amazonaws.com not responding.
+Connection to ec2-100-51-211-135.compute-1.amazonaws.com closed by remote host.
+Connection to ec2-100-51-211-135.compute-1.amazonaws.com closed by remote host.
+Connection to ec2-100-51-211-135.compute-1.amazonaws.com closed by remote host.
+Connection closed by 198.18.0.214 port 22
+rsync(80259): error: unexpected end of file
+rsync(80259): error: io_read_nonblocking
+rsync(80259): error: io_read_buf
+rsync(80259): error: io_read_int
+rsync(80259): warning: child 80260 exited with status 255
+rsync(41873): error: /Users/ec2-user/Desktop/dSYMs: (l)stat: No such file or directory
+rsync(80286): warning: receiver has empty file list: exiting
+rsync(80286): warning: child 80287 exited with status 23
+rsync(41886): error: /Users/ec2-user/Desktop/dSYMs/: (l)stat: No such file or directory
+rsync(80343): warning: receiver has empty file list: exiting
+rsync(80343): warning: child 80344 exited with status 23
+Read from remote host ec2-54-190-87-133.us-west-2.compute.amazonaws.com: Can't assign requested address
+client_loop: send disconnect: Broken pipe
+Connection to ec2-100-51-211-135.compute-1.amazonaws.com closed by remote host.
+client_loop: send disconnect: Can't assign requested address
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+The fingerprint for the ED25519 key sent by the remote host is
+SHA256:n395AAXsYKrHuya1S3Enl6c716jpJ2+D5JW66FoU2A4.
+Please contact your system administrator.
+Add correct host key in /Users/jianxin/.ssh/known_hosts to get rid of this message.
+Offending ED25519 key in /Users/jianxin/.ssh/known_hosts:32
+Host key for ec2-100-51-211-135.compute-1.amazonaws.com has changed and you have requested strict checking.
+Host key verification failed.
+rsync(33870): error: unexpected end of file
+rsync(33870): error: io_read_nonblocking
+rsync(33870): error: io_read_buf
+rsync(33870): error: io_read_int
+rsync(33870): warning: child 33871 exited with status 255
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+The fingerprint for the ED25519 key sent by the remote host is
+SHA256:n395AAXsYKrHuya1S3Enl6c716jpJ2+D5JW66FoU2A4.
+Please contact your system administrator.
+Add correct host key in /Users/jianxin/.ssh/known_hosts to get rid of this message.
+Offending ED25519 key in /Users/jianxin/.ssh/known_hosts:32
+Host key for ec2-100-51-211-135.compute-1.amazonaws.com has changed and you have requested strict checking.
+Host key verification failed.
+rsync(34027): error: unexpected end of file
+rsync(34027): error: io_read_nonblocking
+rsync(34027): error: io_read_buf
+rsync(34027): error: io_read_int
+rsync(34027): warning: child 34028 exited with status 255
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+The fingerprint for the ED25519 key sent by the remote host is
+SHA256:n395AAXsYKrHuya1S3Enl6c716jpJ2+D5JW66FoU2A4.
+Please contact your system administrator.
+Add correct host key in /Users/jianxin/.ssh/known_hosts to get rid of this message.
+Offending ED25519 key in /Users/jianxin/.ssh/known_hosts:32
+Host key for ec2-100-51-211-135.compute-1.amazonaws.com has changed and you have requested strict checking.
+Host key verification failed.
+rsync(34159): error: unexpected end of file
+rsync(34159): error: io_read_nonblocking
+rsync(34159): error: io_read_buf
+rsync(34159): error: io_read_int
+rsync(34159): warning: child 34160 exited with status 255
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+The fingerprint for the ED25519 key sent by the remote host is
+SHA256:n395AAXsYKrHuya1S3Enl6c716jpJ2+D5JW66FoU2A4.
+Please contact your system administrator.
+Add correct host key in /Users/jianxin/.ssh/known_hosts to get rid of this message.
+Offending ED25519 key in /Users/jianxin/.ssh/known_hosts:32
+Host key for ec2-100-51-211-135.compute-1.amazonaws.com has changed and you have requested strict checking.
+Host key verification failed.
+rsync(34193): error: unexpected end of file
+rsync(34193): error: io_read_nonblocking
+rsync(34193): error: io_read_buf
+rsync(34193): error: io_read_int
+rsync(34193): warning: child 34194 exited with status 255
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+The fingerprint for the ED25519 key sent by the remote host is
+SHA256:n395AAXsYKrHuya1S3Enl6c716jpJ2+D5JW66FoU2A4.
+Please contact your system administrator.
+Add correct host key in /Users/jianxin/.ssh/known_hosts to get rid of this message.
+Offending ED25519 key in /Users/jianxin/.ssh/known_hosts:32
+Host key for ec2-100-51-211-135.compute-1.amazonaws.com has changed and you have requested strict checking.
+Host key verification failed.
+rsync(34236): error: unexpected end of file
+rsync(34236): error: io_read_nonblocking
+rsync(34236): error: io_read_buf
+rsync(34236): error: io_read_int
+rsync(34236): warning: child 34237 exited with status 255
+Connection to ec2-100-51-211-135.compute-1.amazonaws.com closed by remote host.
+Connection closed by 198.18.0.76 port 22
+Connection to ec2-100-51-211-135.compute-1.amazonaws.com closed by remote host.
+Connection to ec2-54-190-87-133.us-west-2.compute.amazonaws.com closed by remote host.
+Timeout, server ec2-54-190-87-133.us-west-2.compute.amazonaws.com not responding.
+Timeout, server ec2-54-190-87-133.us-west-2.compute.amazonaws.com not responding.

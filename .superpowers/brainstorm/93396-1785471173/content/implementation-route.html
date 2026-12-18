@@ -1,0 +1,85 @@
+<h2>ConnectMac UX 实施路线</h2>
+<p class="subtitle">点击选择你更认可的方向。三种方案都保留现有 API、数据库和 AWS 安全规则。</p>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">A · 局部整理</div>
+        <div class="mockup-body">
+          <div class="mock-nav">首页　Profiles　用户管理</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+            <div class="placeholder">状态与负责人</div>
+            <div class="placeholder">提醒与 IP</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="mock-button">打开</button>
+            <button class="mock-button">释放</button>
+            <button class="mock-button">连接</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. 局部整理</h3>
+      <p>保留现有页面结构，优化文案、空状态、按钮原因提示和移动端。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优点</h4><ul><li>风险最低</li><li>发布最快</li></ul></div>
+        <div class="cons"><h4>不足</h4><ul><li>操作按钮仍然偏多</li><li>技术状态仍暴露较多</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">B · 状态驱动工作台（推荐）</div>
+        <div class="mockup-body">
+          <div class="mock-nav">iossupport-usw2　<span style="color:#16803c">● 已就绪</span></div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:12px">
+            <div>
+              <div class="placeholder" style="min-height:92px">当前状态、负责人、提醒时间<br>用自然语言说明下一步</div>
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <button class="mock-button" style="background:#246bfe;color:white">连接</button>
+                <button class="mock-button">VNC</button>
+                <button class="mock-button">更多</button>
+              </div>
+            </div>
+            <div class="placeholder" style="min-height:132px">任务进度<br>最近操作</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. 状态驱动工作台</h3>
+      <p>每个状态只突出一个主要动作，技术详情收起，任务进度留在当前上下文。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优点</h4><ul><li>最符合日常操作习惯</li><li>明显减少误操作和疑惑</li></ul></div>
+        <div class="cons"><h4>成本</h4><ul><li>需要重排首页和操作页</li><li>要补完整状态映射测试</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup">
+        <div class="mockup-header">C · 分步向导</div>
+        <div class="mockup-body">
+          <div class="mock-nav">1 选择账号　›　2 确认负责人　›　3 执行　›　4 完成</div>
+          <div class="placeholder" style="min-height:130px;margin-top:12px">
+            当前步骤：确认打开 iossupport@unrealtechai.com
+          </div>
+          <button class="mock-button" style="margin-top:10px;background:#246bfe;color:white">继续</button>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. 分步向导</h3>
+      <p>打开、释放和配置都通过逐步引导完成，面向低频使用者最友好。</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>优点</h4><ul><li>学习成本最低</li><li>确认信息最完整</li></ul></div>
+        <div class="cons"><h4>不足</h4><ul><li>高频用户操作变慢</li><li>整体改造范围最大</li></ul></div>
+      </div>
+    </div>
+  </div>
+</div>

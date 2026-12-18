@@ -1,0 +1,36 @@
+:root { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #182230; background: #f5f7fb; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+.app-shell { min-height: 100vh; }
+.sidebar { display: flex; flex-direction: column; border-right: 1px solid #e4e9f2; background: #fff; }
+.brand { display: flex; align-items: center; gap: 10px; height: 72px; padding: 0 22px; font-size: 18px; font-weight: 700; letter-spacing: .01em; }
+.brand img { width: 28px; height: 28px; }
+.sidebar .el-menu { border-right: 0; padding: 12px; }
+.sidebar-foot { margin-top: auto; padding: 18px; color: #8490a3; font-size: 12px; line-height: 1.5; }
+.topbar { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 0 32px; border-bottom: 1px solid #e4e9f2; background: #fff; }
+.topbar h1, .hero-row h2 { margin: 0; letter-spacing: -.02em; }
+.topbar h1 { font-size: 20px; }
+.topbar-actions { display: flex; gap: 10px; align-items: center; }
+.eyebrow { margin-bottom: 5px; color: #6d7c91; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.content { padding: 32px; }
+.notice { margin-bottom: 20px; }
+.hero-row { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.hero-row h2 { font-size: 28px; }
+.hero-row p { margin: 8px 0 0; color: #718096; }
+.metric { display: flex; align-items: baseline; gap: 8px; color: #718096; }
+.metric strong { color: #246bfe; font-size: 34px; }
+.toolbar-card { display: flex; gap: 12px; margin-bottom: 16px; }
+.toolbar-card .el-input { max-width: 360px; }
+.table-card { border: 1px solid #e4e9f2; }
+.table-card small { display: block; margin-top: 4px; color: #8490a3; font-weight: 400; }
+@media (max-width: 760px) {
+  .sidebar { width: 68px !important; }
+  .brand { justify-content: center; padding: 0; }
+  .brand span, .sidebar .el-menu-item span, .sidebar-foot { display: none; }
+  .sidebar .el-menu { padding: 8px; }
+  .sidebar .el-menu-item { justify-content: center; padding: 0 !important; }
+  .topbar, .content { padding: 20px; }
+  .hero-row { align-items: start; flex-direction: column; }
+  .toolbar-card { flex-direction: column; }
+  .toolbar-card .el-input, .toolbar-card .el-select { max-width: none; width: 100% !important; }
+}

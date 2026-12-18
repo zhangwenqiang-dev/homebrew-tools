@@ -1,0 +1,75 @@
+<h2>兼容性与验收标准</h2>
+<p class="subtitle">这次 UX 改造以可验证结果收口，不以“看起来改过了”作为完成标准。</p>
+
+<div class="cards" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+  <div class="card">
+    <div class="card-body">
+      <h3>浏览器与屏幕</h3>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px">
+        <span>Chrome 桌面</span><strong style="color:#16723b">必须通过</strong>
+        <span>Safari 桌面</span><strong style="color:#16723b">必须通过</strong>
+        <span>Firefox 桌面</span><strong style="color:#16723b">必须通过</strong>
+        <span>手机 Safari / Chrome</span><strong style="color:#16723b">必须通过</strong>
+        <span>1280、1440、1920 宽度</span><strong style="color:#16723b">必须通过</strong>
+      </div>
+      <p style="color:#667085">操作按钮不可因浏览器布局差异消失；文本不得遮挡、截断或撑破容器。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h3>状态一致性</h3>
+      <ul>
+        <li>每 10 秒局部刷新状态与操作区</li>
+        <li>保存成功后弹框关闭并更新当前页面</li>
+        <li>刷新页面后任务进度和勾选状态保持一致</li>
+        <li>ready、stopped、creating、releasing、blocked 映射准确</li>
+        <li>重复操作复用现有后台任务</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h3>交互与可访问性</h3>
+      <ul>
+        <li>键盘可进入导航、弹框和所有可用操作</li>
+        <li>焦点样式清晰，弹框关闭后焦点返回触发按钮</li>
+        <li>状态不只依赖颜色，同时有中文文字</li>
+        <li>图标按钮具备可读名称</li>
+        <li>危险操作确认信息完整且可取消</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h3>加载、空态与错误</h3>
+      <ul>
+        <li>加载超过 8 秒显示重试入口和请求 ID</li>
+        <li>校验题失败可自动重试并显示真实原因</li>
+        <li>无 Profile、无任务、无事件均有明确空态</li>
+        <li>context canceled 不作为 AWS 错误展示</li>
+        <li>错误提供人类摘要与可复制技术详情</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="mockup" style="max-width:980px;margin:22px auto 0">
+  <div class="mockup-header"><strong>自动化验收层次</strong></div>
+  <div class="mockup-body">
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;text-align:center">
+      <div class="placeholder"><strong>单元测试</strong><br><span style="font-size:13px">状态映射<br>按钮权限</span></div>
+      <div class="placeholder"><strong>接口测试</strong><br><span style="font-size:13px">任务恢复<br>操作审计</span></div>
+      <div class="placeholder"><strong>浏览器测试</strong><br><span style="font-size:13px">Chrome<br>Safari / Firefox</span></div>
+      <div class="placeholder"><strong>截图检查</strong><br><span style="font-size:13px">桌面<br>移动端</span></div>
+    </div>
+    <p style="margin:14px 0 0;color:#596579">发布前保存关键页面截图，并检查按钮可见性、布局溢出、控制台错误和网络失败。现有 AWS 安全约束全部纳入回归测试。</p>
+  </div>
+</div>
+
+<div style="display:flex;justify-content:center;gap:12px;margin-top:24px">
+  <button class="mock-button" data-choice="approve-acceptance" onclick="toggleSelect(this)" style="background:#246bfe;color:white">认可验收标准</button>
+  <button class="mock-button" data-choice="revise-acceptance" onclick="toggleSelect(this)">需要调整</button>
+</div>

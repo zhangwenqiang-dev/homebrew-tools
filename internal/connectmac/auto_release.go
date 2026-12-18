@@ -309,7 +309,7 @@ func (c *AutoReleaseCoordinator) advancePending(ctx context.Context, reminder Re
 	if err != nil {
 		return c.recordAttemptFailure(claimed, now, err, true)
 	}
-	if job.Type != "aws-destroy" || job.Profile != claimed.ProfileName || (job.AppleEmail != "" && strings.TrimSpace(job.AppleEmail) != strings.TrimSpace(claimed.AppleEmail)) {
+	if job.Type != "aws-destroy" || job.Profile != claimed.ProfileName || (job.AppleEmail != "" && !strings.EqualFold(strings.TrimSpace(job.AppleEmail), strings.TrimSpace(claimed.AppleEmail))) {
 		return c.recordAttemptFailure(claimed, now, TerminalAutoReleaseError(fmt.Errorf("started destroy job identity does not match reminder")), true)
 	}
 	c.emit("started", claimed, claimed.AutoReleaseAttempts, job.ID)
@@ -329,18 +329,40 @@ func (c *AutoReleaseCoordinator) recheckBeforeDestroy(claimed ReleaseReminder, p
 		return ReleaseReminder{}, err
 	}
 	if hasActiveDestroyJob(active, claimed.ProfileName) {
+		c.emit("claim-rejected", claimed, claimed.AutoReleaseAttempts, "pre-destroy recheck: active destroy job exists")
 		return ReleaseReminder{}, errAutoReleaseCycleChanged
 	}
 	return c.recheckClaim(claimed, profile)
 }
 
 func (c *AutoReleaseCoordinator) recheckClaim(claimed ReleaseReminder, profile Profile) (ReleaseReminder, error) {
-	return c.Store.UpdateReleaseReminder(claimed.ProfileName, func(current ReleaseReminder) (ReleaseReminder, error) {
-		if !sameAutoReleaseClaim(current, claimed) || current.Status != ReleaseReminderStatusDueNotified || !current.AutoReleaseEnabled || current.AutoReleaseState != ReleaseReminderAutoReleaseStateRunning || current.ReleasedAt != "" || current.ProfileName != profile.Name || strings.TrimSpace(current.AppleEmail) != strings.TrimSpace(profile.AWS.AccountEmail) {
+	var reason string
+	updated, err := c.Store.UpdateReleaseReminder(claimed.ProfileName, func(current ReleaseReminder) (ReleaseReminder, error) {
+		switch {
+		case !sameAutoReleaseClaim(current, claimed):
+			reason = "claim identity or cycle changed"
+		case current.Status != ReleaseReminderStatusDueNotified:
+			reason = "reminder is no longer due_notified"
+		case !current.AutoReleaseEnabled:
+			reason = "automatic release disabled"
+		case current.AutoReleaseState != ReleaseReminderAutoReleaseStateRunning:
+			reason = "automatic release is no longer running"
+		case current.ReleasedAt != "":
+			reason = "reminder already released"
+		case current.ProfileName != profile.Name:
+			reason = "profile name mismatch"
+		case !strings.EqualFold(strings.TrimSpace(current.AppleEmail), strings.TrimSpace(profile.AWS.AccountEmail)):
+			reason = "Apple account mismatch"
+		}
+		if reason != "" {
 			return current, errAutoReleaseCycleChanged
 		}
 		return current, nil
 	})
+	if errors.Is(err, errAutoReleaseCycleChanged) && reason != "" {
+		c.emit("claim-rejected", claimed, claimed.AutoReleaseAttempts, "pre-destroy recheck: "+reason)
+	}
+	return updated, err
 }
 
 func (c *AutoReleaseCoordinator) claim(reminder ReleaseReminder, now time.Time) (ReleaseReminder, error) {
@@ -994,7 +1016,7 @@ func latestDestroyJob(jobs []Job, reminder ReleaseReminder) (Job, bool) {
 	var latest Job
 	found := false
 	for _, job := range jobs {
-		if job.Type != "aws-destroy" || job.Profile != reminder.ProfileName || (job.AppleEmail != "" && strings.TrimSpace(job.AppleEmail) != strings.TrimSpace(reminder.AppleEmail)) || (!lastAttempt.IsZero() && job.StartedAt.Before(lastAttempt)) {
+		if job.Type != "aws-destroy" || job.Profile != reminder.ProfileName || (job.AppleEmail != "" && !strings.EqualFold(strings.TrimSpace(job.AppleEmail), strings.TrimSpace(reminder.AppleEmail))) || (!lastAttempt.IsZero() && job.StartedAt.Before(lastAttempt)) {
 			continue
 		}
 		if !found || job.StartedAt.After(latest.StartedAt) {
@@ -1015,7 +1037,7 @@ func latestDestroyJobForCompletionChecks(jobs []Job, reminder ReleaseReminder) (
 	for _, job := range jobs {
 		if job.Type != "aws-destroy" ||
 			job.Profile != reminder.ProfileName ||
-			(job.AppleEmail != "" && strings.TrimSpace(job.AppleEmail) != strings.TrimSpace(reminder.AppleEmail)) ||
+			(job.AppleEmail != "" && !strings.EqualFold(strings.TrimSpace(job.AppleEmail), strings.TrimSpace(reminder.AppleEmail))) ||
 			job.StartedAt.Before(startedAt) ||
 			!autoReleaseJobSupportsCompletionChecks(job) {
 			continue
