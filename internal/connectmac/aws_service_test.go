@@ -286,7 +286,7 @@ func TestFormatAWSOpenPreviewWithCandidates(t *testing.T) {
 		Status:             "candidate",
 		Detail:             "ready for AllocateHost",
 	}})
-	for _, want := range []string{"Decision: create", "Next: cm aws open xcode-vnc --confirm", "Guidance:", "billable Mac Dedicated Host", "Create candidates:", "use1-az6", "mac2-m2.metal", "candidate"} {
+	for _, want := range []string{"Decision: create", "Next: cm aws open xcode-vnc --confirm", "Guidance:", "billable Mac Dedicated Host", "Create candidates:", "use1-az6", "mac2-m2.metal", "ami-arm", "candidate"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("open preview missing %q:\n%s", want, text)
 		}

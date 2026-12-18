@@ -271,11 +271,12 @@ func formatAWSCreateAttemptTable(title string, attempts []AWSCreateAttempt) stri
 		return ""
 	}
 	rows := make([][]string, 0, len(attempts)+1)
-	rows = append(rows, []string{"AZ", "INSTANCE TYPE", "SUBNET", "RESULT", "DETAIL"})
+	rows = append(rows, []string{"AZ", "INSTANCE TYPE", "AMI", "SUBNET", "RESULT", "DETAIL"})
 	for _, attempt := range attempts {
 		rows = append(rows, []string{
 			emptyTableValue(attempt.AvailabilityZoneID),
 			emptyTableValue(attempt.InstanceType),
+			emptyTableValue(attempt.AMI),
 			emptyTableValue(attempt.SubnetID),
 			emptyTableValue(attempt.Status),
 			emptyTableValue(attempt.Detail),
