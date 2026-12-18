@@ -738,6 +738,7 @@ func (a App) newWebHandler(configPath string) http.Handler {
 	mux.HandleFunc("/api/release-reminder/extend", a.requireWebRole(a.webReleaseReminderExtendHandler(), "operator", "admin"))
 	mux.HandleFunc("/api/release-reminder/auto-release", a.requireWebRole(a.webReleaseReminderAutoReleaseHandler(configPath), "viewer", "operator", "admin"))
 	mux.HandleFunc("/api/release-reminder/cleanup", a.requireWebRole(a.webReleaseReminderCleanupHandler(), "admin"))
+	mux.HandleFunc("/api/aws/mac-costs", a.webMacCostsHandler(configPath))
 	mux.HandleFunc("/api/aws/mac-catalog", a.requireWebRole(a.webMacCatalogHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profiles", a.requireWebRole(a.webManagedProfilesHandler(), "viewer", "operator", "admin"))
 	mux.HandleFunc("/api/managed-profile/save", a.requireWebRole(a.webManagedProfileSaveHandler(), "admin"))
@@ -848,6 +849,7 @@ func isRemoteUserAPIPath(path string) bool {
 		strings.HasPrefix(path, "/api/profile-owner/") ||
 		path == "/api/managed-profiles" ||
 		path == "/api/aws/mac-catalog" ||
+		path == "/api/aws/mac-costs" ||
 		strings.HasPrefix(path, "/api/managed-profile/") ||
 		path == "/api/release-reminders" ||
 		path == "/api/release-reminder/auto-release" ||
@@ -1129,6 +1131,10 @@ func (a App) webMemberUpdateHandler() http.HandlerFunc {
 			writeWebError(w, http.StatusBadRequest, "invalid json body")
 			return
 		}
+		if !a.canManageMacCostAccount(r, req.OriginalEmail) {
+			writeWebError(w, http.StatusForbidden, "this account manages its own credentials")
+			return
+		}
 		member, err := a.MemberStore.UpdateMember(req.OriginalEmail, req.Name, req.Email, req.Role)
 		if err != nil {
 			writeWebError(w, http.StatusBadRequest, err.Error())
@@ -1156,6 +1162,10 @@ func (a App) webMemberPasswordHandler() http.HandlerFunc {
 			writeWebError(w, http.StatusBadRequest, "member email is required")
 			return
 		}
+		if !a.canManageMacCostAccount(r, req.Email) {
+			writeWebError(w, http.StatusForbidden, "this account manages its own credentials")
+			return
+		}
 		if err := a.MemberStore.SetMemberPassword(req.Email, req.Password); err != nil {
 			writeWebError(w, http.StatusBadRequest, err.Error())
 			return
@@ -1176,6 +1186,10 @@ func (a App) webMemberTokenHandler() http.HandlerFunc {
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeWebError(w, http.StatusBadRequest, "invalid json body")
+			return
+		}
+		if !a.canManageMacCostAccount(r, req.Email) {
+			writeWebError(w, http.StatusForbidden, "this account manages its own credentials")
 			return
 		}
 		data, err := a.applyWebAPITokenAction(req.Email, req.Action)
@@ -1878,6 +1892,11 @@ func (a App) webEventsHandler() http.HandlerFunc {
 			writeWebError(w, status, err.Error())
 			return
 		}
+		if !canViewMacCosts(member) {
+			for i := range page.Events {
+				page.Events[i].Message = hideMacPrices(page.Events[i].Message)
+			}
+		}
 		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{
 			"events": page.Events, "next_cursor": page.NextCursor,
 		}})
@@ -1960,6 +1979,11 @@ func (a App) webJobsHandler(configPath string) http.HandlerFunc {
 		}
 		if jobs == nil {
 			jobs = []Job{}
+		}
+		if !a.webCanViewMacCosts(r) {
+			for i := range jobs {
+				jobs[i] = hideJobMacPrices(jobs[i])
+			}
 		}
 		sort.Slice(jobs, func(i, j int) bool {
 			return jobs[i].StartedAt.After(jobs[j].StartedAt)
@@ -2211,6 +2235,11 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 			}
 		}
 		resp := a.webRunCommand(r, configPath, args)
+		if !a.webCanViewMacCosts(r) {
+			resp.Output = hideMacPrices(resp.Output)
+			resp.Error = hideMacPrices(resp.Error)
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
 		if resp.OK && req.Confirm {
 			if err := a.afterConfirmedWebAWSAction(r, configPath, command, req.Profile, req.OwnerEmail); err != nil {
 				resp.Output = strings.TrimSpace(resp.Output+"\n"+resp.Error) + "\n负责人记录更新失败：" + err.Error()
@@ -2769,7 +2798,18 @@ func (a App) webJobLogHandler(configPath string) http.HandlerFunc {
 			writeWebError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{"job": job}, Output: out.String()})
+		output := out.String()
+		if !a.webCanViewMacCosts(r) {
+			job = hideJobMacPrices(job)
+			if strings.HasPrefix(output, "... truncated ...\n") {
+				tail := strings.TrimPrefix(output, "... truncated ...\n")
+				_, completeLines, _ := strings.Cut(tail, "\n")
+				output = "... truncated ...\n" + completeLines
+			}
+			output = hideMacPrices(output)
+		}
+		w.Header().Set("Cache-Control", "private, no-store")
+		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{"job": job}, Output: output})
 	}
 }
 
@@ -2985,6 +3025,7 @@ func (a App) recordWebEventForRequest(r *http.Request, configPath, profileRef, a
 		status = "failed"
 		message = strings.TrimSpace(resp.Error)
 	}
+	message = hideMacPrices(message)
 	if len(message) > 400 {
 		message = message[:400]
 	}

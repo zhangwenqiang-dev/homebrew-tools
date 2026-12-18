@@ -19,9 +19,10 @@ const webSessionCookie = "cm_session"
 const webAPITokenPrefix = "cm_api_"
 
 type webAuthMember struct {
-	Member        PublicMember `json:"member,omitempty"`
-	Authenticated bool         `json:"authenticated"`
-	SetupRequired bool         `json:"setup_required"`
+	Member          PublicMember `json:"member,omitempty"`
+	Authenticated   bool         `json:"authenticated"`
+	CanViewMacCosts bool         `json:"can_view_mac_costs,omitempty"`
+	SetupRequired   bool         `json:"setup_required"`
 }
 
 func (a App) webAuthMeHandler() http.HandlerFunc {
@@ -39,6 +40,7 @@ func (a App) webAuthMeHandler() http.HandlerFunc {
 		resp := webAuthMember{Authenticated: ok, SetupRequired: setupRequired}
 		if ok {
 			resp.Member = publicMember(member)
+			resp.CanViewMacCosts = canViewMacCosts(member)
 		}
 		writeWebJSON(w, webAPIResponse{OK: true, Data: resp})
 	}
@@ -99,7 +101,7 @@ func (a App) webAuthSetupHandler(configPath string) http.HandlerFunc {
 			return
 		}
 		a.cleanupLocalConfigAfterLogin(configPath)
-		writeWebJSON(w, webAPIResponse{OK: true, Data: webAuthMember{Authenticated: true, Member: publicMember(member)}})
+		writeWebJSON(w, webAPIResponse{OK: true, Data: webAuthMember{Authenticated: true, Member: publicMember(member), CanViewMacCosts: canViewMacCosts(member)}})
 	}
 }
 
@@ -137,7 +139,7 @@ func (a App) webAuthLoginHandler(configPath string) http.HandlerFunc {
 			return
 		}
 		a.cleanupLocalConfigAfterLogin(configPath)
-		writeWebJSON(w, webAPIResponse{OK: true, Data: webAuthMember{Authenticated: true, Member: publicMember(member)}})
+		writeWebJSON(w, webAPIResponse{OK: true, Data: webAuthMember{Authenticated: true, Member: publicMember(member), CanViewMacCosts: canViewMacCosts(member)}})
 	}
 }
 
@@ -203,7 +205,7 @@ func (a App) webAuthUpdateEmailHandler() http.HandlerFunc {
 			writeWebError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		writeWebJSON(w, webAPIResponse{OK: true, Data: webAuthMember{Authenticated: true, Member: publicMember(updated)}})
+		writeWebJSON(w, webAPIResponse{OK: true, Data: webAuthMember{Authenticated: true, Member: publicMember(updated), CanViewMacCosts: canViewMacCosts(updated)}})
 	}
 }
 

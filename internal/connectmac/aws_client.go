@@ -54,6 +54,7 @@ type DedicatedHostStatus struct {
 	InstanceType string
 	ZoneID       string
 	CreatedAt    string
+	ReleasedAt   time.Time
 	InstanceIDs  []string
 	Tags         []AWSTagConfig
 }
@@ -520,7 +521,12 @@ func dedicatedHostStatusFromEC2(host ec2types.Host) DedicatedHostStatus {
 	if host.AllocationTime != nil {
 		createdAt = host.AllocationTime.Format(time.RFC3339)
 	}
+	var releasedAt time.Time
+	if host.ReleaseTime != nil {
+		releasedAt = *host.ReleaseTime
+	}
 	return DedicatedHostStatus{
+		ReleasedAt:   releasedAt,
 		HostID:       aws.ToString(host.HostId),
 		State:        string(host.State),
 		InstanceType: aws.ToString(host.HostProperties.InstanceType),

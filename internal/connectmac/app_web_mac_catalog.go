@@ -85,15 +85,23 @@ func (a App) webMacCatalogHandler() http.HandlerFunc {
 			writeWebError(w, http.StatusInternalServerError, "could not read Mac AMI catalog")
 			return
 		}
+		canViewPrice := a.webCanViewMacCosts(r)
 		for _, record := range records {
 			if record.Snapshot == nil {
 				continue
+			}
+			if !canViewPrice {
+				record.Snapshot.PricingError = ""
+				for i := range record.Snapshot.Hosts {
+					record.Snapshot.Hosts[i].USDPerHour = 0
+				}
 			}
 			for i := range record.Snapshot.Images {
 				image := &record.Snapshot.Images[i]
 				image.MaxXcode = maxXcodeForMacOS(image.Version)
 			}
 		}
+		w.Header().Set("Cache-Control", "private, no-store")
 		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{"catalogs": records}})
 	}
 }

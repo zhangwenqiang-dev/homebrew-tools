@@ -96,6 +96,11 @@ func (s AWSService) Destroy(ctx context.Context, profile Profile) (MacPlan, AWSD
 			})
 			continue
 		}
+		if ledger, ok := guard.(macCostLedger); ok {
+			if err := ledger.closeMacCost(ctx, host.HostID, time.Now()); err != nil {
+				s.progress("Mac cost close failed for host %s", host.HostID)
+			}
+		}
 		result.ReleasedHosts = append(result.ReleasedHosts, host.HostID)
 	}
 	return plan, result, nil

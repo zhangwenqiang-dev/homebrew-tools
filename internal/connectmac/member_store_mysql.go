@@ -275,6 +275,7 @@ func mysqlSchemaStatements() []string {
 	return []string{
 		mysqlMacCatalogTable,
 		mysqlEIPOccupancyTable,
+		mysqlMacCostTable,
 		`CREATE TABLE IF NOT EXISTS cm_members (
 			id VARCHAR(128) PRIMARY KEY,
 			name VARCHAR(255) NOT NULL,

@@ -925,6 +925,22 @@ cm local-agent start</pre>
                   <button id="autoReleaseToggleBtn" aria-pressed="false" class="btn btn-sm btn-outline-secondary">开启自动释放</button>
                 </div>
               </div>
+              <div id="macCosts" class="auto-release-strip hidden" aria-labelledby="macCostsTitle">
+                <div class="auto-release-copy w-100">
+                  <strong id="macCostsTitle">主机费用估算</strong>
+                  <div id="macCostsStatus" class="small text-body-secondary" role="status"></div>
+                  <div id="macCostsSummary" class="hidden">
+                    <div>本次费用 <strong id="macCurrentCost">—</strong></div>
+                    <small id="macCurrentRate"></small>
+                    <div>已记录累计 <strong id="macTotalCost">—</strong></div>
+                    <small>按分配时目录价与主机占用时长估算，最低按 24 小时。未扣除清理暂停计费时段。</small>
+                    <details id="macCostHistory" class="mt-2">
+                      <summary>费用明细</summary>
+                      <ul id="macCostHistoryRows" class="small ps-3 mb-0"></ul>
+                    </details>
+                  </div>
+                </div>
+              </div>
             </aside>
           </div>
           <details id="technicalDetails" class="technical-details">
@@ -1817,6 +1833,7 @@ cm local-agent start</pre>
     }
 
     function showAuth() {
+      void refreshMacCosts();
       stopProfileRefresh();
       const setupRequired = !!state.auth?.setup_required;
       $("authScreen").classList.remove("hidden");
@@ -1896,6 +1913,7 @@ cm local-agent start</pre>
       renderUserPage();
       updateBrowserHistory(viewID, options.history);
       if (viewID === "macCatalogView") void loadMacCatalog();
+      void refreshMacCosts();
     }
 
     function updateBrowserHistory(viewID, mode) {
@@ -2242,10 +2260,11 @@ cm local-agent start</pre>
 
     function renderMacCatalogRegion(record, hostRows, imageRows, openImages) {
       const snapshot = record.snapshot;
+      const canViewPrice = !!state.auth.can_view_mac_costs;
       const hosts = hostRows.map((host) => `<tr>
         <td>${escapeHTML(host.instance_type)}</td><td>${escapeHTML(host.architecture)}</td>
         <td>${escapeHTML(host.min_version || "待核实")}</td>
-        <td>${escapeHTML(host.zone_ids.join(", "))}</td><td>${escapeHTML(host.usd_per_hour ?? "—")}</td>
+        <td>${escapeHTML(host.zone_ids.join(", "))}</td>${canViewPrice ? `<td>${escapeHTML(host.usd_per_hour ?? "—")}</td>` : ""}
       </tr>`).join("");
       const rows = imageRows.map((image) => `<tr>
         <td>${escapeHTML(image.version)}</td><td>${escapeHTML(image.max_xcode || "未核实")}</td><td>${escapeHTML(image.architecture)}</td>
@@ -2260,10 +2279,10 @@ cm local-agent start</pre>
         ${record.error ? '<p class="alert alert-warning m-3 mb-0" role="alert">最近同步失败'
           + (record.attempted_at ? '（' + escapeHTML(formatBeijingTime(new Date(record.attempted_at))) + ' 北京时间）' : '')
           + '：' + escapeHTML(record.error) + '</p>' : ''}
-        ${snapshot?.pricing_error ? '<p class="alert alert-warning m-3 mb-0" role="alert">主机报价同步失败：' + escapeHTML(snapshot.pricing_error) + '</p>' : ''}
-        ${hosts ? `<div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="Dedicated Host 机型和报价">
+        ${canViewPrice && snapshot?.pricing_error ? '<p class="alert alert-warning m-3 mb-0" role="alert">主机报价同步失败：' + escapeHTML(snapshot.pricing_error) + '</p>' : ''}
+        ${hosts ? `<div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="Dedicated Host 机型">
           <table class="table table-sm table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th scope="col">机型</th><th scope="col">架构</th><th scope="col">最低 macOS 版本</th><th scope="col">可用区</th><th scope="col">按需 USD/小时</th></tr></thead>
+            <thead class="table-light"><tr><th scope="col">机型</th><th scope="col">架构</th><th scope="col">最低 macOS 版本</th><th scope="col">可用区</th>${canViewPrice ? '<th scope="col">按需 USD/小时</th>' : ""}</tr></thead>
             <tbody>${hosts}</tbody>
           </table>
         </div>` : ""}
@@ -2622,6 +2641,52 @@ cm local-agent start</pre>
           : disabledReasons.join("；");
 
       return model;
+    }
+
+    let macCostRequest = 0;
+
+    async function refreshMacCosts() {
+      const request = ++macCostRequest;
+      const profile = selectedProfile();
+      const allowed = state.view === "operationsView" && !!profile && !!state.auth.can_view_mac_costs;
+      $("macCosts").classList.toggle("hidden", !allowed);
+      $("macCostsSummary").classList.add("hidden");
+      $("macCostHistoryRows").replaceChildren();
+      $("macCurrentCost").textContent = "—";
+      $("macCurrentRate").textContent = "";
+      $("macTotalCost").textContent = "—";
+      $("macCostsStatus").textContent = "";
+      if (!allowed) return;
+      $("macCostsStatus").textContent = "正在读取费用…";
+      try {
+        const { data } = await api("/api/aws/mac-costs?profile=" + encodeURIComponent(profile.name));
+        if (request !== macCostRequest || !state.auth.can_view_mac_costs) return;
+        const money = (amount) => amount == null ? "—" : new Intl.NumberFormat("zh-CN", {
+          style: "currency", currency: "USD", currencyDisplay: "code"
+        }).format(amount);
+        $("macCurrentCost").textContent = money(data.current?.estimated_usd);
+        $("macTotalCost").textContent = money(data.total_usd);
+        $("macCurrentRate").textContent = data.current ?
+          (data.current.usd_per_hour > 0 ? `${data.current.usd_per_hour} USD/小时` : "小时价未知") +
+          ` · 占用 ${formatElapsedSince(data.current.allocated_at)} · 最早可释放 ${formatTime(new Date(Date.parse(data.current.allocated_at) + 86400000).toISOString())}`
+          : "暂无已记录的在用主机";
+        $("macCostsStatus").textContent = !data.entries.length ? "暂无自启用费用记录以来的主机分配。" :
+          data.unpriced ? `${data.unpriced} 次分配缺少小时价，累计未计入。` : "";
+        $("macCostHistory").classList.toggle("hidden", !data.entries.length);
+        for (const entry of data.entries) {
+          const item = document.createElement("li");
+          item.textContent = `${entry.instance_type} · ${entry.host_id} · ${formatTime(entry.allocated_at)} 至 ${entry.released_at ? formatTime(entry.released_at) : "仍占用"} · ${entry.usd_per_hour > 0 ? entry.usd_per_hour + " USD/小时" : "小时价未知"} · ${money(entry.estimated_usd)}`;
+          $("macCostHistoryRows").append(item);
+        }
+        $("macCostsSummary").classList.remove("hidden");
+      } catch (error) {
+        if (request !== macCostRequest) return;
+        if (error.status === 403 || error.status === 401) {
+          $("macCosts").classList.add("hidden");
+          return;
+        }
+        $("macCostsStatus").textContent = "费用暂时无法读取。";
+      }
     }
 
     function renderSelected() {
@@ -4722,6 +4787,7 @@ cm local-agent start</pre>
       setBusy(true, "正在读取状态...");
       setStatus("读取状态...");
       await refreshStatus(p.name, true);
+      void refreshMacCosts();
       setBusy(false);
       renderProfiles();
       renderSelected();

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 const (
@@ -111,6 +112,15 @@ func reconcileMacEIP(ctx context.Context, client AWSClient, plan MacPlan, guard 
 		return state, status, err
 	}
 	resolved, status, err := readMacEIPState(ctx, client, plan, state, status)
+	if ledger, ok := guard.(macCostLedger); ok && err == nil {
+		for _, host := range status.Hosts {
+			if !host.ReleasedAt.IsZero() && isTerminalHostState(host.State) {
+				// An AWS timestamp also recovers a close that could not be written
+				// when the release request originally completed.
+				_ = ledger.closeMacCost(ctx, host.HostID, host.ReleasedAt)
+			}
+		}
+	}
 	if err == nil && resolved != state {
 		err = guard.save(ctx, resolved)
 	}
@@ -147,6 +157,11 @@ func (s AWSService) allocateMacHost(ctx context.Context, client AWSClient, plan 
 	}
 	if err := guard.save(ctx, awsEIPOccupancy{HostID: hostID}); err != nil {
 		return hostID, fmt.Errorf("host %s allocated; stop and reconcile occupancy: %w", hostID, err)
+	}
+	if ledger, ok := guard.(macCostLedger); ok {
+		if err := ledger.recordMacCost(ctx, plan, candidate, hostID, time.Now()); err != nil {
+			s.progress("Mac cost recording failed for host %s", hostID)
+		}
 	}
 	s.progress("aws_open phase=occupancy_recorded host=%s eip_allocation=%s", hostID, plan.ElasticIPAllocationID)
 	return hostID, nil
