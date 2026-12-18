@@ -817,6 +817,7 @@ cm local-agent start</pre>
       <nav class="sidebar nav flex-column" aria-label="管理页面导航">
         <button class="nav-btn active" data-view="profilesView">首页</button>
         <button class="nav-btn admin-only" data-view="profilesAdminView">Profiles</button>
+        <button class="nav-btn admin-only" data-view="macCatalogView">Mac 镜像目录</button>
         <button class="nav-btn admin-only" data-view="userManagementView">用户管理</button>
       </nav>
       <main>
@@ -1120,6 +1121,14 @@ cm local-agent start</pre>
           </div>
         </section>
 
+        <section id="macCatalogView" class="view hidden card shadow-sm">
+          <div class="card-body">
+            <h2>Mac 镜像目录</h2>
+            <p class="muted">每天北京时间 00:00 从 AWS 同步。</p>
+            <p id="macCatalogStatus" role="status"></p>
+            <div id="macCatalogRecords"></div>
+          </div>
+        </section>
         <section id="profilesAdminView" class="view hidden card shadow-sm">
           <div class="section-head card-header">
             <h2>Profiles</h2>
@@ -1437,6 +1446,7 @@ cm local-agent start</pre>
         path === "/api/profile-owners" ||
         path.startsWith("/api/profile-owner/") ||
         path === "/api/managed-profiles" ||
+        path === "/api/aws/mac-catalog" ||
         path.startsWith("/api/managed-profile/") ||
         path === "/api/release-reminders" ||
         path === "/api/release-reminder/auto-release" ||
@@ -1852,13 +1862,13 @@ cm local-agent start</pre>
         $("includeSystemEvents").checked = false;
         state.eventIncludeSystem = false;
       }
-      if (!isAdmin() && (state.view === "userManagementView" || state.view === "profilesAdminView")) {
+      if (!isAdmin() && (state.view === "userManagementView" || state.view === "profilesAdminView" || state.view === "macCatalogView")) {
         showView("profilesView", { history: "replace" });
       }
     }
 
     function showView(viewID, options = {}) {
-      if ((viewID === "userManagementView" || viewID === "profilesAdminView") && !isAdmin()) {
+      if ((viewID === "userManagementView" || viewID === "profilesAdminView" || viewID === "macCatalogView") && !isAdmin()) {
         viewID = "profilesView";
       }
       if (state.view === "syncView" && viewID !== "syncView") {
@@ -1875,6 +1885,7 @@ cm local-agent start</pre>
       renderSelected();
       renderUserPage();
       updateBrowserHistory(viewID, options.history);
+      if (viewID === "macCatalogView") void loadMacCatalog();
     }
 
     function updateBrowserHistory(viewID, mode) {
@@ -2165,6 +2176,38 @@ cm local-agent start</pre>
       renderMembers();
       renderAssignMemberOptions();
       renderSettingsMemberOptions();
+    }
+
+    async function loadMacCatalog() {
+      const status = $("macCatalogStatus");
+      const output = $("macCatalogRecords");
+      status.textContent = "正在读取镜像目录…";
+      output.replaceChildren();
+      try {
+        const body = await api("/api/aws/mac-catalog", { timeoutMs: componentLoadTimeoutMS });
+        const catalogs = body.data?.catalogs || [];
+        status.textContent = catalogs.length ? "" : "暂无同步记录。";
+        output.innerHTML = catalogs.map((record) => {
+          const snapshot = record.snapshot;
+          const rows = (snapshot?.images || []).map((image) => `<tr>
+            <td>${escapeHTML(image.version)}</td><td>${escapeHTML(image.architecture)}</td>
+            <td><code>${escapeHTML(image.id)}</code></td><td>${escapeHTML(image.created_at || "—")}</td>
+          </tr>`).join("");
+          return `<section>
+            <h3>${escapeHTML(record.region)} · ${escapeHTML(record.profile || "默认凭据")}</h3>
+            <p>最近成功同步 ${snapshot ? escapeHTML(formatBeijingTime(new Date(snapshot.refreshed_at))) + "（北京时间）" : "—"}
+            ${snapshot ? " · AWS 账号 " + escapeHTML(snapshot.account) : ""}</p>
+            ${record.error ? '<p role="alert">最近同步失败'
+              + (record.attempted_at ? '（' + escapeHTML(formatBeijingTime(new Date(record.attempted_at))) + ' 北京时间）' : '')
+              + '：' + escapeHTML(record.error) + '</p>' : ''}
+            ${rows ? `<div class="table-responsive"><table class="table">
+              <thead><tr><th>macOS 版本</th><th>架构</th><th>AMI</th><th>创建时间（UTC）</th></tr></thead>
+              <tbody>${rows}</tbody></table></div>` : ""}
+          </section>`;
+        }).join("");
+      } catch (error) {
+        status.textContent = sanitizedOperationMessage(error);
+      }
     }
 
     async function loadManagedProfiles() {
