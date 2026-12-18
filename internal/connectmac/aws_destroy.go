@@ -16,7 +16,30 @@ func (s AWSService) Destroy(ctx context.Context, profile Profile) (MacPlan, AWSD
 	if err != nil {
 		return MacPlan{}, AWSDestroyResult{}, err
 	}
-	status, err := client.DescribeStatus(ctx, plan)
+	guard, err := s.acquireMacEIP(ctx, client, plan)
+	if err != nil {
+		return MacPlan{}, AWSDestroyResult{}, err
+	}
+	var status AWSStatus
+	if guard == nil {
+		status, err = client.DescribeStatus(ctx, plan)
+	} else {
+		defer guard.close()
+		var state awsEIPOccupancy
+		state, status, err = reconcileMacEIP(ctx, client, plan, guard)
+		if err == nil {
+			active := filterTerminalAWSStatus(status)
+			for _, instance := range active.Instances {
+				if state.HostID == "" || !managedTagsMatch(instance.Tags, plan) || instance.HostID != state.HostID {
+					return MacPlan{}, AWSDestroyResult{}, fmt.Errorf("cannot release EIP %s: instance %s is not verified on its occupied host", plan.ElasticIPAllocationID, instance.InstanceID)
+				}
+			}
+			if state.HostID != "" && !state.Releasing {
+				state.Releasing = true
+				err = guard.save(ctx, state)
+			}
+		}
+	}
 	if err != nil {
 		return MacPlan{}, AWSDestroyResult{}, err
 	}
@@ -53,6 +76,13 @@ func (s AWSService) Destroy(ctx context.Context, profile Profile) (MacPlan, AWSD
 		}
 		if !managedTagsMatch(host.Tags, plan) {
 			return MacPlan{}, AWSDestroyResult{}, AWSSafetyError{Cause: fmt.Errorf("refuse to release host %s because required safety tags do not match: %s", host.HostID, managedTagsMismatch(host.Tags, plan))}
+		}
+		if guard != nil && len(result.TerminatedInstances) > 0 {
+			result.DeferredHosts = append(result.DeferredHosts, AWSDeferredHost{
+				HostID: host.HostID, State: emptyStatus(host.State),
+				Reason: "repeat release after AWS finishes the Mac host transition",
+			})
+			continue
 		}
 		released, reason, err := s.releaseHostWithRetry(ctx, client, host)
 		if err != nil {

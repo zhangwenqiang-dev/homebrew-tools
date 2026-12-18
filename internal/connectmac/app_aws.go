@@ -11,6 +11,7 @@ import (
 )
 
 func (a App) runAWS(ctx context.Context, cfg Config, args []string, configPath string) int {
+	a = a.requireSharedAWSEIPForRemote(cfg)
 	if len(args) == 0 {
 		fmt.Fprintln(a.Err, "usage: cm aws <plan|capacity|open|create|status|wait-ready|adopt|adopt-host|launch-on-host|destroy|destroy-many|destroy-all|running> [profile-or-apple-email] [--confirm] [--background] [--notify] [--all] [--host-id <id>] [--except <profile-or-apple-email>]")
 		return 2

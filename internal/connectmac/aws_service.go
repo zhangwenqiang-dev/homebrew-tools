@@ -8,6 +8,8 @@ import (
 )
 
 type AWSService struct {
+	LockAWSEIP          func(context.Context, awsEIPKey) (awsEIPGuard, error)
+	ReadAWSEIP          func(context.Context, awsEIPKey) (awsEIPOccupancy, error)
 	ReadMacCatalog      func(context.Context, macCatalogSource) (macCatalogSnapshot, error)
 	Now                 func() time.Time
 	NewClient           func(ctx context.Context, plan MacPlan) (AWSClient, error)

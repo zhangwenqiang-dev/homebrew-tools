@@ -97,6 +97,23 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 	if _, err := client.VerifyElasticIPOwner(ctx, plan); err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
 	}
+	guard, err := s.acquireMacEIP(ctx, client, plan)
+	if err != nil {
+		return MacPlan{}, AWSCreateResult{}, err
+	}
+	if guard != nil {
+		defer guard.close()
+		state, status, err := reconcileMacEIP(ctx, client, plan, guard)
+		if err != nil {
+			return MacPlan{}, AWSCreateResult{}, err
+		}
+		if state.Releasing {
+			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("EIP %s remains occupied until host %s is released", plan.ElasticIPAllocationID, state.HostID)
+		}
+		if action := AWSOpenAction(status); action.Kind != "create" {
+			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("EIP %s cannot allocate another host: %s", plan.ElasticIPAllocationID, action.Detail)
+		}
+	}
 	var lastErr error
 	var attempts []AWSCreateAttempt
 	candidates, err := s.newMacCandidates(ctx, client, plan, profile.AWS)
@@ -130,12 +147,15 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 		}
 		attemptPlan := plan
 		attemptPlan.SubnetID = attempt.SubnetID
-		hostID, err := client.AllocateHost(ctx, attemptPlan, attempt.AvailabilityZoneID, attempt.InstanceType)
+		hostID, err := s.allocateMacHost(ctx, client, attemptPlan, attempt, guard)
 		if err != nil {
 			attempt.Status = "failed"
 			attempt.Detail = err.Error()
 			attempts = append(attempts, attempt)
 			lastErr = err
+			if guard != nil {
+				return MacPlan{}, AWSCreateResult{}, AWSCreateAttemptsError{Attempts: attempts, Stage: "allocate-host", HostID: hostID, Cause: err}
+			}
 			continue
 		}
 		attempt.Detail = fmt.Sprintf("host=%s", hostID)
@@ -305,6 +325,21 @@ func (s AWSService) LaunchOnHost(ctx context.Context, profile Profile, hostID st
 	}
 	if _, err := client.VerifyElasticIPOwner(ctx, plan); err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
+	}
+	guard, err := s.acquireMacEIP(ctx, client, plan)
+	if err != nil {
+		return MacPlan{}, AWSCreateResult{}, err
+	}
+	if guard != nil {
+		defer guard.close()
+		state, status, err := reconcileMacEIP(ctx, client, plan, guard)
+		if err != nil {
+			return MacPlan{}, AWSCreateResult{}, err
+		}
+		action := AWSOpenAction(status)
+		if state.Releasing || action.Kind != "launch-on-host" || action.HostID != hostID {
+			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("host %s is no longer reusable for EIP %s; preview again", hostID, plan.ElasticIPAllocationID)
+		}
 	}
 	attemptPlan := plan
 	attemptPlan.SubnetID = preview.SubnetID

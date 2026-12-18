@@ -113,6 +113,7 @@ func (s MCPServer) handleTool(ctx context.Context, params json.RawMessage) (inte
 	if err != nil {
 		return mcpUserError("config", err), nil
 	}
+	s.App = s.App.requireSharedAWSEIPForRemote(cfg)
 	if cfg.Server.UserAPI != "" && hasCLIRemoteAuth(s.ConfigPath, cfg) {
 		remoteCfg, err := s.App.loadRemoteListConfig(ctx, s.ConfigPath, cfg)
 		if err != nil {

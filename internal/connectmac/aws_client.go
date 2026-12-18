@@ -41,6 +41,7 @@ type CallerIdentity struct {
 }
 
 type AWSStatus struct {
+	OccupancyBlock string
 	CallerIdentity CallerIdentity
 	Hosts          []DedicatedHostStatus
 	Instances      []InstanceStatus
@@ -305,6 +306,7 @@ func (c RealAWSClient) InstanceTypeOfferings(ctx context.Context, instanceType s
 func (c RealAWSClient) AllocateHost(ctx context.Context, plan MacPlan, availabilityZoneID, instanceType string) (string, error) {
 	out, err := c.ec2.AllocateHosts(ctx, &ec2.AllocateHostsInput{
 		AutoPlacement:      ec2types.AutoPlacementOff,
+		ClientToken:        optionalAllocationToken(plan.AllocationClientToken),
 		AvailabilityZoneId: aws.String(availabilityZoneID),
 		HostMaintenance:    ec2types.HostMaintenanceOff,
 		InstanceType:       aws.String(instanceType),
@@ -701,4 +703,11 @@ func fromEC2Tags(tags []ec2types.Tag) []AWSTagConfig {
 		out = append(out, AWSTagConfig{Key: aws.ToString(tag.Key), Value: aws.ToString(tag.Value)})
 	}
 	return out
+}
+
+func optionalAllocationToken(token string) *string {
+	if token == "" {
+		return nil
+	}
+	return aws.String(token)
 }

@@ -31,6 +31,7 @@ var SupportedMacInstanceTypes = map[string]bool{
 }
 
 type MacPlan struct {
+	AllocationClientToken string
 	ProfileName           string
 	ResourceName          string
 	Region                string

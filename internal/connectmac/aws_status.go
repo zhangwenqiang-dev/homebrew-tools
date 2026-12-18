@@ -23,6 +23,25 @@ func (s AWSService) StatusWithOptions(ctx context.Context, profile Profile, opti
 	if err != nil {
 		return MacPlan{}, AWSStatus{}, err
 	}
+	if s.ReadAWSEIP != nil {
+		key, err := macEIPKey(status.CallerIdentity, plan)
+		if err != nil {
+			return MacPlan{}, AWSStatus{}, err
+		}
+		occupancy, err := s.ReadAWSEIP(ctx, key)
+		if err != nil {
+			return MacPlan{}, AWSStatus{}, err
+		}
+		resolvedOccupancy, resolved, err := readMacEIPState(ctx, client, plan, occupancy, status)
+		if err != nil {
+			status.OccupancyBlock = err.Error()
+		} else {
+			status = resolved
+			if resolvedOccupancy.Releasing {
+				status.OccupancyBlock = fmt.Sprintf("EIP %s remains occupied until Dedicated Host release is confirmed", plan.ElasticIPAllocationID)
+			}
+		}
+	}
 	if !options.IncludeTerminal {
 		status = filterTerminalAWSStatus(status)
 	}
@@ -173,6 +192,9 @@ func isTerminalHostState(state string) bool {
 	return state == "released" || state == "released-permanent-failure"
 }
 func AWSOpenAction(status AWSStatus) AWSOpenDecision {
+	if status.OccupancyBlock != "" {
+		return AWSOpenDecision{Kind: "blocked", Detail: status.OccupancyBlock}
+	}
 	if AWSStatusReady(status) {
 		return AWSOpenDecision{Kind: "ready", Detail: "managed instance is already ready"}
 	}

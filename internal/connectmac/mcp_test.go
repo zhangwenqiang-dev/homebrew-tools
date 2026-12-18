@@ -492,6 +492,9 @@ func TestMCPAWSDestroyByEmailPreviewReturnsStructuredSafety(t *testing.T) {
 
 func TestMCPAWSCreateFailureReportsReasonAndStops(t *testing.T) {
 	app, config, _ := mcpTestApp(t)
+	app.AWSService.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) {
+		return &fakeEIPGuard{}, nil
+	}
 	app.AWSService.NewClient = func(ctx context.Context, plan MacPlan) (AWSClient, error) {
 		return &fakeAWSClient{
 			eip:    ElasticIP{AllocationID: "<elastic-ip-allocation-id>", Tags: []AWSTagConfig{{Key: "Apple", Value: "user@example.com"}}},

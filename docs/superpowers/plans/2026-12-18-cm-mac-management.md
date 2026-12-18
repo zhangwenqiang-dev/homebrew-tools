@@ -63,3 +63,13 @@
 目录同步账户需要 `pricing:GetProducts`，同时保留现有 EC2 只读查询权限。报价取 AWS Price List 在绑定 Region 的公开按需 Dedicated Host USD 小时价；目录没有可靠报价或版本下限的机型仅供查看。M3 Ultra 和 M4 Max 的版本下限仍待核实。实例机型和 AMI 的支持范围不能替代已分配主机的固件检查。
 
 使用 `cm aws open <profile>` 读取预览，确认时把显示的 token 通过 `--catalog-plan` 传入。网页自动传递 token，MCP 使用 `catalog_plan` 字段。重新核对发现所选机型、AMI、价格或资源状态变化时，停止并重新预览。目录模式下本次只尝试已确认的第一候选。
+
+## EIP 占用锁实施与验证
+
+MySQL 服务启动时创建 `cm_aws_eip_occupancy`。网页、后台任务、CLI 和 MCP 使用同一 MySQL 时，以 STS 返回的 AWS 账号、Region、EIP allocation ID 为键。MySQL 会话锁协调同时运行的进程，持久占用记录独立于会话锁。
+
+创建在请求 AllocateHosts 前记录幂等 token，并在 AWS 主机上标记该 token 和 EIP allocation ID。收到主机 ID 后写回占用。如果调用超时、进程中断或回写失败，后续请求依据 AWS 标签找回该主机；查不到明确结果时继续阻塞创建，无自动过期。复用要求现有主机属于同一个 Profile 且可用、为空。终止 EC2 的释放操作保留占用，后续运行确认 Dedicated Host 进入已释放状态后才能清除。EIP allocation 始终保留。
+
+旧主机通过现有托管标签发现。旧主机缺少 EIP 标签时，同一 Apple 账号在同一 Region 下归属不明的活动主机会阻塞分配；上线前应对照历史 Profile、EIP 与主机，确认旧绑定。远程 Profile 的变更须走具备共享 MySQL 的 CM 服务。旧版客户端、独立本地 Profile 和直接调用 AWS 的进程不参加这把锁；生产写权限应集中到受控 CM 服务。
+
+本地隔离 MySQL 验证可运行 `CM_TEST_OCCUPANCY_MYSQL_DSN=... go test ./internal/connectmac -run '^TestMySQLAWSEIPCrossProcess$' -v`。该测试运行两个进程，验证同一键互斥、不同 Region 独立、进程释放锁后占用仍保留。staging2 上线前只读检查现有软件版本及 Profile 状态；本次不部署或执行 AWS 创建、释放。

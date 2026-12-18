@@ -143,6 +143,7 @@ func (a App) runWeb(ctx context.Context, configPath string, args []string) int {
 			return 1
 		}
 		a.MemberStore = store
+		a = a.withAWSEIPOccupancy()
 		fmt.Fprintln(a.Out, "ConnectMac member store: mysql")
 	}
 	addr := net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port))
@@ -2175,6 +2176,10 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 			}
 		}
 		if req.Confirm {
+			if a.RemoteUserAPI && a.AWSService.LockAWSEIP == nil {
+				writeWebError(w, http.StatusConflict, "remote managed Mac operations require the shared EIP lock; confirm from the CM server")
+				return
+			}
 			if err := a.validateWebAWSOwner(r, configPath, command, req.Profile, req.OwnerEmail); err != nil {
 				a.writeRuntimeLog(LogEntry{Level: "error", Action: "web.aws.open", Operation: "aws.open", Profile: req.Profile, Source: "web", Phase: "validate", ErrorCode: classifyOperationalError(err).Code, Message: err.Error()})
 				writeWebError(w, http.StatusBadRequest, err.Error())
