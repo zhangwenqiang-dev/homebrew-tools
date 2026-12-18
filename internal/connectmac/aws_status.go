@@ -176,21 +176,27 @@ func AWSOpenAction(status AWSStatus) AWSOpenDecision {
 	if AWSStatusReady(status) {
 		return AWSOpenDecision{Kind: "ready", Detail: "managed instance is already ready"}
 	}
+	status = filterTerminalAWSStatus(status)
+	if len(status.Hosts) > 1 || len(status.Instances) > 1 {
+		return AWSOpenDecision{Kind: "blocked", Detail: "multiple active managed hosts or instances found"}
+	}
 	for _, instance := range status.Instances {
-		if !isTerminalInstanceState(instance.State) {
-			return AWSOpenDecision{Kind: "wait-ready", Detail: fmt.Sprintf("managed instance %s is %s", instance.InstanceID, emptyStatus(instance.State))}
+		if status.ElasticIP.AssociationID != "" && status.ElasticIP.InstanceID != instance.InstanceID {
+			return AWSOpenDecision{Kind: "blocked", Detail: "elastic ip is associated with another resource"}
 		}
+	}
+	if len(status.Instances) == 0 && (status.ElasticIP.InstanceID != "" || status.ElasticIP.AssociationID != "") {
+		return AWSOpenDecision{Kind: "blocked", Detail: "elastic ip is associated with another resource"}
+	}
+	if len(status.Instances) == 1 {
+		instance := status.Instances[0]
+		return AWSOpenDecision{Kind: "wait-ready", Detail: fmt.Sprintf("managed instance %s is %s", instance.InstanceID, emptyStatus(instance.State))}
 	}
 	for _, host := range status.Hosts {
 		if host.State == "available" && len(host.InstanceIDs) == 0 {
 			return AWSOpenDecision{Kind: "launch-on-host", HostID: host.HostID, Detail: fmt.Sprintf("launch on available host %s", host.HostID)}
 		}
-		if !isTerminalHostState(host.State) {
-			return AWSOpenDecision{Kind: "blocked", Detail: fmt.Sprintf("host %s is %s", host.HostID, emptyStatus(host.State))}
-		}
-	}
-	if status.ElasticIP.InstanceID != "" {
-		return AWSOpenDecision{Kind: "blocked", Detail: fmt.Sprintf("elastic ip is associated with unmanaged instance %s", status.ElasticIP.InstanceID)}
+		return AWSOpenDecision{Kind: "blocked", Detail: fmt.Sprintf("host %s is %s", host.HostID, emptyStatus(host.State))}
 	}
 	return AWSOpenDecision{Kind: "create", Detail: "no active managed host or instance found"}
 }

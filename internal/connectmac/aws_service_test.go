@@ -256,6 +256,25 @@ func TestAWSOpenAction(t *testing.T) {
 	}
 }
 
+func TestAWSOpenActionBlocksConflictingBindings(t *testing.T) {
+	available := DedicatedHostStatus{HostID: "h-available", State: "available"}
+	pending := DedicatedHostStatus{HostID: "h-pending", State: "pending"}
+	for name, status := range map[string]AWSStatus{
+		"two active hosts": {Hosts: []DedicatedHostStatus{available, pending}},
+		"association without an instance": {
+			Hosts:     []DedicatedHostStatus{available},
+			ElasticIP: ElasticIP{AssociationID: "eipassoc-other"},
+		},
+		"pending host with detached address": {Hosts: []DedicatedHostStatus{pending}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if action := AWSOpenAction(status); action.Kind != "blocked" {
+				t.Fatalf("action = %+v, want blocked", action)
+			}
+		})
+	}
+}
+
 func TestFormatAWSOpenPreviewWithCandidates(t *testing.T) {
 	plan := validPlan(t)
 	status := AWSStatus{ElasticIP: ElasticIP{AllocationID: "<elastic-ip-allocation-id>"}}
