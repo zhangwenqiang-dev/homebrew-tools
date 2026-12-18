@@ -2423,7 +2423,7 @@ cm local-agent start</pre>
           "<div class=\"profile-card-value\"><div class=\"name\">" + escapeHTML(profile.name) + " <span class=\"badge " + statusClass + "\">" + statusLabel + "</span></div><div class=\"muted\">" + escapeHTML(profile.apple_email || profile.description || "-") + "</div></div>" +
           "<div class=\"muted profile-card-value\">" + escapeHTML([profile.region, profile.aws_profile, profile.host].filter(Boolean).join(" · ") || "-") + "</div>" +
           "<div class=\"muted profile-card-value\">已分配成员：" + grantedCount + " 个。请在成员列表中配置某个成员可用的 Profile。</div>" +
-          "<div class=\"row-actions\"><button class=\"btn btn-sm btn-outline-secondary\" data-profile-status=\"" + escapeAttr(profile.name) + "\" data-enabled=\"" + String(nextEnabled) + "\">" + (profile.enabled ? "停用" : "恢复正常") + "</button><button class=\"btn btn-sm btn-outline-secondary\" data-profile-edit=\"" + escapeAttr(profile.name) + "\">编辑</button><button class=\"danger btn btn-sm btn-outline-danger\" data-profile-delete=\"" + escapeAttr(profile.name) + "\">删除</button></div>" +
+          "<div class=\"row-actions d-flex flex-wrap gap-3\"><button class=\"btn btn-sm btn-outline-secondary\" data-profile-status=\"" + escapeAttr(profile.name) + "\" data-enabled=\"" + String(nextEnabled) + "\">" + (profile.enabled ? "停用" : "恢复正常") + "</button><button class=\"btn btn-sm btn-outline-secondary\" data-profile-edit=\"" + escapeAttr(profile.name) + "\">编辑</button><button class=\"danger btn btn-sm btn-outline-danger\" data-profile-delete=\"" + escapeAttr(profile.name) + "\">删除</button></div>" +
         "</div>";
       }).join("") : "";
       document.querySelectorAll("[data-profile-status]").forEach((button) => {
