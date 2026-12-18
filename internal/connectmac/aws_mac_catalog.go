@@ -25,6 +25,7 @@ type macCatalogImage struct {
 	Architecture string `json:"architecture"`
 	Version      string `json:"version"`
 	CreatedAt    string `json:"created_at"`
+	MaxXcode     string `json:"max_xcode,omitempty"`
 }
 
 type macCatalogHost struct {
@@ -60,6 +61,31 @@ func compareMacImageVersions(a, b string) int {
 		}
 	}
 	return 0
+}
+
+// Highest stable versions listed by Apple as of 2026-12-18.
+// https://developer.apple.com/xcode/system-requirements/
+func maxXcodeForMacOS(version string) string {
+	for _, requirement := range [...]struct{ min, before, xcode string }{
+		{"26.6", "28.0", "27.3"},
+		{"26.2", "26.6", "26.6"},
+		{"26.0", "26.2", "26.3"},
+		{"15.6", "16.0", "26.3"},
+		{"15.3", "15.6", "16.4"},
+		{"15.2", "15.3", "16.3"},
+		{"15.0", "15.2", "16.2"},
+		{"14.5", "15.0", "16.2"},
+		{"14.0", "14.5", "15.4"},
+		{"13.5", "14.0", "15.2"},
+		{"13.0", "13.5", "14.3.1"},
+		{"12.5", "13.0", "14.2"},
+	} {
+		if compareMacImageVersions(version, requirement.min) >= 0 &&
+			compareMacImageVersions(version, requirement.before) < 0 {
+			return requirement.xcode
+		}
+	}
+	return ""
 }
 
 func macCatalogImageFromEC2(image ec2types.Image, now time.Time) (macCatalogImage, bool) {

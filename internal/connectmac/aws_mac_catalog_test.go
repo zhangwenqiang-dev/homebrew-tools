@@ -140,3 +140,17 @@ func TestReadyMacOSVersionUsesEIPBoundInstanceAMI(t *testing.T) {
 		t.Fatalf("version = %q, AMI queried = %q", version, client.lookedUp)
 	}
 }
+
+func TestMaxXcodeForMacOS(t *testing.T) {
+	for _, tc := range []struct{ macOS, want string }{
+		{"27.2.1", "27.3"}, {"26.7.3", "27.3"}, {"26.6", "27.3"},
+		{"26.5.2", "26.6"}, {"26.2", "26.6"}, {"26.1", "26.3"},
+		{"15.8.3", "26.3"}, {"15.5", "16.4"}, {"15.2", "16.3"},
+		{"14.8.9", "16.2"}, {"14.4", "15.4"}, {"13.7.8", "15.2"},
+		{"12.7.6", "14.2"}, {"", ""}, {"28.0", ""},
+	} {
+		if got := maxXcodeForMacOS(tc.macOS); got != tc.want {
+			t.Errorf("macOS %q: maximum Xcode = %q, want %q", tc.macOS, got, tc.want)
+		}
+	}
+}

@@ -355,7 +355,6 @@
       white-space: nowrap;
     }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .member-actions { gap: 10px; }
     .row-actions button { min-height: 28px; padding: 3px 8px; }
     .inline-select { width: 100%; margin-top: 6px; }
     .terminal-wrap { display: grid; gap: 10px; padding: 12px; }
@@ -515,7 +514,6 @@
     tbody tr:hover { background: #f8fbff; }
     tr.selected { background: #edf4ff; box-shadow: inset 3px 0 0 #246bfe; }
     .row-actions { gap: 8px; }
-    .member-actions { gap: 12px; }
     @media (min-width: 981px) {
       #profilesView .row-actions { flex-wrap: nowrap; }
     }
@@ -1122,8 +1120,8 @@ cm local-agent start</pre>
               <p class="text-body-secondary small mb-0 mt-1">每天北京时间 00:00 从 AWS 同步。</p>
             </div>
             <input id="macCatalogSearch" type="search" class="form-control form-control-sm cm-catalog-search"
-              aria-label="搜索 AWS Profile、Region、机型、macOS 版本或 AMI" aria-controls="macCatalogRecords"
-              placeholder="搜索 Profile / Region / 机型 / 版本 / AMI">
+              aria-label="搜索 AWS Profile、Region、机型、macOS、Xcode 或 AMI" aria-controls="macCatalogRecords"
+              placeholder="搜索 Profile / Region / 机型 / macOS / Xcode / AMI">
           </div>
           <div class="card-body">
             <p id="macCatalogStatus" class="small text-body-secondary mb-0" role="status"></p>
@@ -2222,7 +2220,7 @@ cm local-agent start</pre>
         const hostRows = (snapshot?.hosts || []).filter((host) => wholeRegion ||
           matches(...context, host.instance_type, host.architecture, host.min_version, ...host.zone_ids));
         const imageRows = (snapshot?.images || []).filter((image) => wholeRegion ||
-          matches(...context, image.name, image.version, image.architecture, image.id));
+          matches(...context, image.name, image.version, image.architecture, image.id, image.max_xcode && "Xcode " + image.max_xcode));
         if (!wholeRegion && !hostRows.length && !imageRows.length) continue;
         if (!profiles.has(profile)) profiles.set(profile, []);
         profiles.get(profile).push(renderMacCatalogRegion(record, hostRows, imageRows, !wholeRegion));
@@ -2246,7 +2244,7 @@ cm local-agent start</pre>
         <td>${escapeHTML(host.zone_ids.join(", "))}</td><td>${escapeHTML(host.usd_per_hour ?? "—")}</td>
       </tr>`).join("");
       const rows = imageRows.map((image) => `<tr>
-        <td>${escapeHTML(image.version)}</td><td>${escapeHTML(image.architecture)}</td>
+        <td>${escapeHTML(image.version)}</td><td>${escapeHTML(image.max_xcode || "未核实")}</td><td>${escapeHTML(image.architecture)}</td>
         <td><code>${escapeHTML(image.id)}</code></td><td>${escapeHTML(image.created_at || "—")}</td>
       </tr>`).join("");
       return `<article class="card cm-catalog-region">
@@ -2267,9 +2265,10 @@ cm local-agent start</pre>
         </div>` : ""}
         ${rows ? `<details class="cm-catalog-images"${openImages ? " open" : ""}>
           <summary class="px-3 py-3 fw-semibold">官方 AMI <span class="badge text-bg-light ms-1">${imageRows.length}</span></summary>
+          <p class="small text-body-secondary px-3 mb-2">最高兼容正式版，依据 <a href="https://developer.apple.com/xcode/system-requirements/" target="_blank" rel="noopener noreferrer">Apple 系统要求</a>（2026-12-18 核对）。</p>
           <div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="官方 Mac AMI">
             <table class="table table-sm table-hover align-middle mb-0">
-              <thead class="table-light"><tr><th scope="col">macOS 版本</th><th scope="col">架构</th><th scope="col">AMI</th><th scope="col">创建时间（UTC）</th></tr></thead>
+              <thead class="table-light"><tr><th scope="col">macOS 版本</th><th scope="col">最高兼容 Xcode</th><th scope="col">架构</th><th scope="col">AMI</th><th scope="col">创建时间（UTC）</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
           </div>
@@ -2368,7 +2367,7 @@ cm local-agent start</pre>
       $("members").innerHTML = state.members.length ? state.members.map((member) => {
         const enabledText = member.enabled ? "启用" : "停用";
         const enabledClass = member.enabled ? "ready" : "stopped";
-        const actions = isAdmin() ? "<div class=\"row-actions member-actions\">" +
+        const actions = isAdmin() ? "<div class=\"row-actions d-flex flex-wrap gap-3\">" +
           "<button class=\"btn btn-sm btn-outline-secondary\" data-member-profiles=\"" + escapeAttr(member.email || "") + "\">配置</button>" +
           "<button class=\"btn btn-sm btn-outline-secondary\" data-member-edit=\"" + escapeAttr(member.email || "") + "\">修改</button>" +
           "<button class=\"btn btn-sm btn-outline-secondary\" data-member-password=\"" + escapeAttr(member.email || "") + "\">改密码</button>" +
