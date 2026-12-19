@@ -566,8 +566,8 @@ func TestWebWorkbenchManagement(t *testing.T) {
 	for _, want := range []string{
 		`id="systemSettingsPanel"`,
 		`id="accountSettingsPanel"`,
-		`<h2>系统设置</h2>`,
-		`<h2>管理员账号</h2>`,
+		`<h2 id="systemSettingsTitle">系统设置</h2>`,
+		`<h3 class="h6 mb-3">修改管理员邮箱</h3>`,
 	} {
 		if !strings.Contains(userView, want) {
 			t.Errorf("user view must contain %q", want)

@@ -518,16 +518,14 @@ body { background: var(--bg); }
   gap: .75rem;
 }
 
-.profile-form-grid.modal-body .form-check,
-.settings-form .form-check {
+.profile-form-grid.modal-body .form-check {
   display: flex;
   align-items: center;
   gap: .5rem;
   padding-left: 0;
 }
 
-.profile-form-grid.modal-body .form-check-input,
-.settings-form .form-check-input {
+.profile-form-grid.modal-body .form-check-input {
   float: none;
   flex: 0 0 auto;
   width: 1em;
@@ -539,8 +537,6 @@ body { background: var(--bg); }
 .auth-card .form-control,
 .picker-card .form-control,
 .picker-card .form-select,
-.settings-form .form-select,
-.account-form .form-control,
 .sync-panel .form-control {
   min-width: 0;
   width: 100%;
@@ -557,8 +553,7 @@ body { background: var(--bg); }
 
 .cm-admin-view .technical-details,
 .cm-admin-view .sync-panel,
-.cm-admin-view .sync-history-item,
-.cm-admin-view .account-section {
+.cm-admin-view .sync-history-item {
   border-color: var(--bs-border-color);
   border-radius: var(--bs-border-radius);
 }
@@ -589,4 +584,41 @@ body { background: var(--bg); }
     flex: 1 1 12rem;
     width: auto;
   }
+}
+
+.cm-account-overview dt {
+  color: var(--bs-secondary-color);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.cm-account-overview dd {
+  margin: .25rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cm-account-profile {
+  padding-top: .875rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.cm-account-switches .form-switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: .65rem 0;
+  margin: 0;
+}
+
+.cm-account-switches .form-check-input {
+  order: 1;
+  flex: 0 0 auto;
+  float: none;
+  width: 2em;
+  height: 1em;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
 }
