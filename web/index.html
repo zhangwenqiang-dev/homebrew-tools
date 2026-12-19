@@ -666,23 +666,38 @@ cm local-agent start</pre>
         <button id="profileFormCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div class="profile-form-grid modal-body">
+        <label>AWS Profile<input id="profileFormAWSProfile" list="profileAWSProfiles" placeholder="留空使用默认凭据" class="form-control form-control-sm"></label>
+        <label>Region<input id="profileFormRegion" list="profileAWSRegions" placeholder="选择或输入 Region" class="form-control form-control-sm"></label>
+        <p id="profileFormCatalogStatus" class="wide small text-body-secondary mb-0" role="status"></p>
+        <p id="profileFormScopeNotice" class="wide small text-warning-emphasis mb-0 hidden" role="status">AWS Profile 或 Region 已变更，原地区的 Host、网络、固定 EIP 和镜像设置已清空，请重新核对。</p>
+        <datalist id="profileAWSProfiles"></datalist>
+        <datalist id="profileAWSRegions"></datalist>
+        <datalist id="profileAWSKeys"></datalist>
+        <datalist id="profileAWSSecurityGroups"></datalist>
+        <datalist id="profileAWSSubnets"></datalist>
+        <datalist id="profileAWSIntelAMIs"></datalist>
+        <datalist id="profileAWSARMAMIs"></datalist>
         <label>Profile 名称<input id="profileFormName" placeholder="iossupport-usw2" class="form-control form-control-sm"></label>
         <label>Apple 邮箱<input id="profileFormAppleEmail" placeholder="user@example.com" class="form-control form-control-sm"></label>
         <label class="wide">描述<input id="profileFormDescription" placeholder="苹果账号：user@example.com" class="form-control form-control-sm"></label>
         <label>SSH User<input id="profileFormUser" placeholder="ec2-user" class="form-control form-control-sm"></label>
         <label>Host<input id="profileFormHost" placeholder="ec2-1-2-3-4.us-west-2.compute.amazonaws.com" class="form-control form-control-sm"></label>
-        <label>AWS Profile<input id="profileFormAWSProfile" placeholder="cm-user" class="form-control form-control-sm"></label>
-        <label>Region<input id="profileFormRegion" placeholder="us-west-2" class="form-control form-control-sm"></label>
         <label>Resource Name<input id="profileFormResourceName" placeholder="xcode-user@example.com" class="form-control form-control-sm"></label>
-        <label>Key Name<input id="profileFormKeyName" placeholder="maiqi-xcode" class="form-control form-control-sm"></label>
-        <label>Security Group ID<input id="profileFormSecurityGroup" placeholder="sg-..." class="form-control form-control-sm"></label>
-        <label>Subnet ID<input id="profileFormSubnet" placeholder="subnet-..." class="form-control form-control-sm"></label>
+        <label>Key Name<input id="profileFormKeyName" list="profileAWSKeys" placeholder="maiqi-xcode" class="form-control form-control-sm"></label>
+        <label>Security Group ID<input id="profileFormSecurityGroup" list="profileAWSSecurityGroups" placeholder="sg-..." class="form-control form-control-sm"></label>
+        <label>Subnet ID<input id="profileFormSubnet" list="profileAWSSubnets" placeholder="subnet-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Allocation ID<input id="profileFormEIPAllocation" placeholder="eipalloc-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Public IP<input id="profileFormEIPPublic" placeholder="54.1.2.3" class="form-control form-control-sm"></label>
-        <label>mac_x86 AMI<input id="profileFormAMIX86" placeholder="ami-..." class="form-control form-control-sm"></label>
-        <label>mac_arm AMI<input id="profileFormAMIARM" placeholder="ami-..." class="form-control form-control-sm"></label>
-        <label class="wide">可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="usw2-az1, usw2-az2" class="form-control form-control-sm"></label>
-        <label class="wide">实例类型优先级，用逗号分隔<input id="profileFormTypes" placeholder="mac2-m2.metal, mac2.metal" class="form-control form-control-sm"></label>
+        <label>mac_x86 AMI<input id="profileFormAMIX86" list="profileAWSIntelAMIs" placeholder="ami-..." class="form-control form-control-sm"></label>
+        <label>mac_arm AMI<input id="profileFormAMIARM" list="profileAWSARMAMIs" placeholder="ami-..." class="form-control form-control-sm"></label>
+        <div class="wide d-grid gap-1">
+          <label>可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="usw2-az1, usw2-az2" class="form-control form-control-sm"></label>
+          <select id="profileFormAZChoice" class="form-select form-select-sm hidden" aria-label="添加可用区"></select>
+        </div>
+        <div class="wide d-grid gap-1">
+          <label>实例类型优先级，用逗号分隔<input id="profileFormTypes" placeholder="mac2-m2.metal, mac2.metal" class="form-control form-control-sm"></label>
+          <select id="profileFormTypeChoice" class="form-select form-select-sm hidden" aria-label="添加机型"></select>
+        </div>
         <label class="wide">AZ 子网映射，每行 az=subnet<textarea id="profileFormSubnetsByAZ" placeholder="usw2-az1=subnet-..." class="form-control form-control-sm"></textarea></label>
         <label>VNC 本地端口<input id="profileFormTunnelPort" placeholder="5900" class="form-control form-control-sm"></label>
         <label class="form-check cm-intel-option"><input id="profileFormIntelFallback" type="checkbox" class="form-check-input"><span class="form-check-label">允许 Intel fallback</span></label>
@@ -2193,17 +2208,26 @@ cm local-agent start</pre>
     }
 
     let macCatalogRecords = [];
+    let macCatalogRequest;
+    let macCatalogLoaded = false;
+
+    async function readMacCatalog() {
+      macCatalogRequest ??= api("/api/aws/mac-catalog", { timeoutMs: componentLoadTimeoutMS })
+        .then((body) => {
+          macCatalogRecords = body.data?.catalogs || [];
+          macCatalogLoaded = true;
+        }).finally(() => { macCatalogRequest = null; });
+      await macCatalogRequest;
+    }
 
     async function loadMacCatalog() {
       const status = $("macCatalogStatus");
       const search = $("macCatalogSearch");
       search.disabled = true;
-      macCatalogRecords = [];
       status.textContent = "正在读取镜像目录…";
       $("macCatalogRecords").replaceChildren();
       try {
-        const body = await api("/api/aws/mac-catalog", { timeoutMs: componentLoadTimeoutMS });
-        macCatalogRecords = body.data?.catalogs || [];
+        await readMacCatalog();
         search.disabled = false;
         renderMacCatalog();
       } catch (error) {
@@ -5126,11 +5150,93 @@ cm local-agent start</pre>
       runAPITokenAction("delete", state.selectedTokenSelf, state.selectedTokenEmail);
     }
 
+    let profileFormScope = {};
+    let profileCatalogLoadError = false;
+
+    function currentProfileFormScope() {
+      return {
+        profile: $("profileFormAWSProfile").value.trim(),
+        region: $("profileFormRegion").value.trim(),
+      };
+    }
+
+    function profileFormOptions(id, values) {
+      $(id).innerHTML = [...new Set(values.filter(Boolean))].map((value) =>
+        '<option value="' + escapeAttr(value) + '"></option>').join("");
+    }
+
+    function renderProfileFormChoices() {
+      const { profile, region } = currentProfileFormScope();
+      const saved = state.managedProfiles.map((entry) => ({
+        profile: entry.aws_profile || yamlField(entry.profile_yaml || "", "profile"),
+        region: entry.region || yamlField(entry.profile_yaml || "", "region"),
+        yaml: entry.profile_yaml || "",
+      }));
+      const known = [...macCatalogRecords, ...saved];
+      profileFormOptions("profileAWSProfiles", known.map((entry) => entry.profile));
+      profileFormOptions("profileAWSRegions", known.filter((entry) => (entry.profile || "") === profile).map((entry) => entry.region));
+      const inScope = (entry) => region && (entry.profile || "") === profile && entry.region === region;
+      const snapshot = macCatalogRecords.find(inScope)?.snapshot;
+      const references = saved.filter(inScope);
+      for (const [id, field] of [["Keys", "key_name"], ["SecurityGroups", "security_group_id"], ["Subnets", "subnet_id"]]) {
+        const values = references.map((entry) => yamlField(entry.yaml, field));
+        if (id === "Subnets") references.forEach((entry) => values.push(...yamlMap(entry.yaml, "subnets_by_az").map((item) => item.value)));
+        profileFormOptions("profileAWS" + id, values);
+      }
+      for (const [id, architecture] of [["IntelAMIs", "x86_64_mac"], ["ARMAMIs", "arm64_mac"]]) {
+        $("profileAWS" + id).innerHTML = (snapshot?.images || []).filter((image) => image.architecture === architecture).map((image) =>
+          '<option value="' + escapeAttr(image.id) + '">' + escapeHTML("macOS " + image.version) + '</option>').join("");
+      }
+      const hosts = snapshot?.hosts || [];
+      for (const [id, label, values] of [
+        ["profileFormAZChoice", "从目录添加可用区", hosts.flatMap((host) => host.zone_ids || [])],
+        ["profileFormTypeChoice", "从目录添加机型", hosts.map((host) => host.instance_type)],
+      ]) {
+        const select = $(id);
+        const choices = [...new Set(values.filter(Boolean))].sort();
+        select.classList.toggle("hidden", !choices.length);
+        select.innerHTML = '<option value="">' + label + '</option>' + choices.map((value) =>
+          '<option value="' + escapeAttr(value) + '">' + escapeHTML(value) + '</option>').join("");
+      }
+      $("profileFormCatalogStatus").textContent = profileCatalogLoadError
+        ? "镜像目录暂不可用，仍可手工填写。"
+        : !macCatalogLoaded ? "正在读取已同步的 Mac 镜像目录…"
+        : !region ? "先选择 AWS Profile 和 Region，再查看地区选项。"
+        : snapshot ? "可用区、机型和 AMI 来自已同步目录。网络建议来自同地区的现有配置，请核对固定 EIP。"
+        : "此 AWS Profile 和 Region 暂无镜像目录记录，可手工填写。";
+    }
+
+    function updateProfileFormScope() {
+      const next = currentProfileFormScope();
+      const accountChanged = next.profile !== profileFormScope.profile;
+      if (accountChanged && profileFormScope.region) {
+        $("profileFormRegion").value = "";
+        next.region = "";
+      }
+      if (profileFormScope.region && (accountChanged || next.region !== profileFormScope.region)) {
+        $("profileFormScopeNotice").classList.remove("hidden");
+        for (const key of ["Host", "KeyName", "SecurityGroup", "Subnet", "EIPAllocation", "EIPPublic", "AMIX86", "AMIARM", "AZs", "Types", "SubnetsByAZ"]) {
+          $("profileForm" + key).value = "";
+        }
+      }
+      profileFormScope = next;
+      renderProfileFormChoices();
+    }
+
     function openProfileForm(profile = null) {
       state.editingManagedProfile = profile?.name || "";
-      $("profileFormTitle").textContent = profile ? "编辑 Profile" : "添加 Profile";
+      $("profileFormTitle").textContent = profile ? "编辑" : "添加 Profile";
       resetProfileForm();
       if (profile) fillProfileForm(profile);
+      profileFormScope = currentProfileFormScope();
+      $("profileFormScopeNotice").classList.add("hidden");
+      profileCatalogLoadError = false;
+      renderProfileFormChoices();
+      if (!macCatalogLoaded) {
+        void readMacCatalog().catch(() => { profileCatalogLoadError = true; }).then(() => {
+          if (!$("profileFormLayer").classList.contains("hidden")) renderProfileFormChoices();
+        });
+      }
       openDialog($("profileFormLayer"), $("profileFormName"));
     }
 
@@ -5686,6 +5792,18 @@ cm local-agent start</pre>
     $("emptyAddProfileBtn").addEventListener("click", () => openProfileForm(null));
     $("saveProfileFormBtn").addEventListener("click", saveManagedProfile);
     $("cancelProfileFormBtn").addEventListener("click", closeProfileForm);
+    for (const id of ["profileFormAWSProfile", "profileFormRegion"]) {
+      $(id).addEventListener("input", renderProfileFormChoices);
+      $(id).addEventListener("change", updateProfileFormScope);
+    }
+    for (const [selectID, inputID] of [["profileFormAZChoice", "profileFormAZs"], ["profileFormTypeChoice", "profileFormTypes"]]) {
+      $(selectID).addEventListener("change", (event) => {
+        if (!event.target.value) return;
+        $(inputID).value = [...new Set([...commaValues($(inputID).value), event.target.value])].join(", ");
+        event.target.value = "";
+      });
+    }
+
     $("profileFormCloseBtn").addEventListener("click", closeProfileForm);
     $("profileFormLayer").addEventListener("click", (event) => {
       if (event.target === $("profileFormLayer")) closeProfileForm();
