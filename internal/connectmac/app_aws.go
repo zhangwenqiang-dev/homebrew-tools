@@ -52,6 +52,13 @@ func (a App) runAWS(ctx context.Context, cfg Config, args []string, configPath s
 				return 2
 			}
 			ctx = context.WithValue(ctx, macCatalogPlanKey{}, args[i])
+		case "--catalog-owner":
+			i++
+			if command != "open" || i >= len(args) || normalizeEmail(args[i]) == "" {
+				fmt.Fprintln(a.Err, "--catalog-owner requires an owner email for aws open")
+				return 2
+			}
+			ctx = context.WithValue(ctx, macCatalogOwnerKey{}, normalizeEmail(args[i]))
 		case "--background":
 			background = true
 		case "--notify":

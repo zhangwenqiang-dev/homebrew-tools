@@ -151,3 +151,88 @@ func TestMySQLAWSEIPCrossProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+type testHostCapacityError struct{}
+
+func (testHostCapacityError) Error() string     { return "InsufficientHostCapacity" }
+func (testHostCapacityError) ErrorCode() string { return "InsufficientHostCapacity" }
+
+type fallbackAWSClient struct {
+	*fakeAWSClient
+	allocations []AWSCreateAttempt
+	failures    []error
+}
+
+func (c *fallbackAWSClient) AllocateHost(_ context.Context, _ MacPlan, zone, instance string) (string, error) {
+	c.allocations = append(c.allocations, AWSCreateAttempt{AvailabilityZoneID: zone, InstanceType: instance})
+	if index := len(c.allocations) - 1; index < len(c.failures) {
+		return "", c.failures[index]
+	}
+	return "h-created", nil
+}
+
+func TestAWSEIPConfirmedCatalogFallback(t *testing.T) {
+	capacity := testHostCapacityError{}
+	for _, tc := range []struct {
+		name        string
+		failures    []error
+		launchError error
+		stale       bool
+		want        []string
+		wantSuccess bool
+	}{
+		{"same machine next zone", []error{capacity}, nil, false, []string{"mac2.metal/usw2-az1", "mac2.metal/usw2-az2"}, true},
+		{"ARM before x86", []error{capacity, capacity}, nil, false, []string{"mac2.metal/usw2-az1", "mac2.metal/usw2-az2", "mac1.metal/usw2-az1"}, true},
+		{"unknown AWS result stops", []error{errors.New("connection lost")}, nil, false, []string{"mac2.metal/usw2-az1"}, false},
+		{"launch failure stops on allocated host", nil, errors.New("RunInstances failed"), false, []string{"mac2.metal/usw2-az1"}, false},
+		{"old plan stops before any mutation", nil, nil, true, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			profile := validAWSProfile()
+			profile.AWS.InstanceTypePriority = []string{"mac1.metal", "mac2.metal"}
+			profile.AWS.AllowIntelFallback = true
+			profile.AWS.SubnetsByAZ = map[string]string{"usw2-az1": profile.AWS.SubnetID, "usw2-az2": "subnet-2"}
+			fake := &fakeAWSClient{eip: ElasticIP{Tags: []AWSTagConfig{profile.AWS.ElasticIPOwnerTag}}, subnetAZs: map[string]string{"subnet-2": "usw2-az2"}, runErr: tc.launchError}
+			client := &fallbackAWSClient{fakeAWSClient: fake, failures: tc.failures}
+			guard := &fakeEIPGuard{}
+			service := testAWSService(fake)
+			service.NewClient = func(context.Context, MacPlan) (AWSClient, error) { return client, nil }
+			service.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+			service.ReadMacCatalog = func(context.Context, macCatalogSource) (macCatalogSnapshot, error) {
+				return macCatalogSnapshot{Account: "123456789012", RefreshedAt: "2026-06-03T00:00:00Z",
+					Hosts: []macCatalogHost{
+						{InstanceType: "mac2.metal", Architecture: "arm64_mac", MinVersion: "11.0", ZoneIDs: []string{"usw2-az1", "usw2-az2"}, USDPerHour: .65},
+						{InstanceType: "mac1.metal", Architecture: "x86_64_mac", MinVersion: "11.0", ZoneIDs: []string{"usw2-az1"}, USDPerHour: .5},
+					}, Images: []macCatalogImage{
+						{ID: "ami-27", Architecture: "arm64_mac", Version: "27.2.1"},
+						{ID: "ami-15", Architecture: "x86_64_mac", Version: "15.8.3"},
+					}}, nil
+			}
+			plan, candidates, err := service.CreateCandidates(context.Background(), profile)
+			if err != nil || len(candidates) != 3 {
+				t.Fatalf("preview: candidates=%v err=%v", candidates, err)
+			}
+			token := candidates[0].CatalogToken
+			if tc.stale {
+				token = macCatalogCandidateToken(plan, candidates[0])
+			}
+			ctx := context.WithValue(context.Background(), macCatalogPlanKey{}, token)
+			_, result, err := service.Create(ctx, profile)
+			var attempted []string
+			for _, row := range client.allocations {
+				attempted = append(attempted, row.InstanceType+"/"+row.AvailabilityZoneID)
+			}
+			if !slices.Equal(attempted, tc.want) || (err == nil) != tc.wantSuccess {
+				t.Fatalf("attempts=%v expected=%v result=%+v err=%v", attempted, tc.want, result, err)
+			}
+			if tc.wantSuccess && (result.HostID != "h-created" || guard.state.HostID != result.HostID) {
+				t.Fatalf("successful host not retained: result=%+v state=%+v", result, guard.state)
+			}
+			for _, call := range fake.calls {
+				if strings.HasPrefix(call, "release:") || strings.HasPrefix(call, "terminate:") {
+					t.Fatalf("unexpected AWS mutation: %s", call)
+				}
+			}
+		})
+	}
+}

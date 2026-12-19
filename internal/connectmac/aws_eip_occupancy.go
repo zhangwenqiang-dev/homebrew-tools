@@ -127,6 +127,8 @@ func reconcileMacEIP(ctx context.Context, client AWSClient, plan MacPlan, guard 
 	return resolved, status, err
 }
 
+var errMacCapacityRejected = errors.New("dedicated host capacity rejected before allocation")
+
 func (s AWSService) allocateMacHost(ctx context.Context, client AWSClient, plan MacPlan, candidate AWSCreateAttempt, guard awsEIPGuard) (string, error) {
 	if guard == nil {
 		return client.AllocateHost(ctx, plan, candidate.AvailabilityZoneID, candidate.InstanceType)
@@ -147,13 +149,21 @@ func (s AWSService) allocateMacHost(ctx context.Context, client AWSClient, plan 
 		// Leave the durable intent in place if AWS might have accepted the
 		// request. Only explicit capacity/quota rejections prove no allocation.
 		var apiError interface{ ErrorCode() string }
-		if errors.As(err, &apiError) {
+		if hostID == "" && errors.As(err, &apiError) {
 			switch apiError.ErrorCode() {
-			case "InsufficientHostCapacity", "InsufficientCapacityOnHost", "DedicatedHostLimitExceeded", "HostLimitExceeded":
+			case "InsufficientHostCapacity", "InsufficientCapacityOnHost":
+				if clearErr := guard.save(ctx, awsEIPOccupancy{}); clearErr != nil {
+					return "", errors.Join(err, clearErr)
+				}
+				return "", errors.Join(err, errMacCapacityRejected)
+			case "DedicatedHostLimitExceeded", "HostLimitExceeded":
 				return "", errors.Join(err, guard.save(ctx, awsEIPOccupancy{}))
 			}
 		}
-		return "", fmt.Errorf("allocation outcome remains reserved for EIP %s (token %s): %w", plan.ElasticIPAllocationID, token, err)
+		return hostID, fmt.Errorf("allocation outcome remains reserved for EIP %s (token %s): %w", plan.ElasticIPAllocationID, token, err)
+	}
+	if hostID == "" {
+		return "", errors.New("AWS returned no host ID; allocation intent retained for reconciliation")
 	}
 	if err := guard.save(ctx, awsEIPOccupancy{HostID: hostID}); err != nil {
 		return hostID, fmt.Errorf("host %s allocated; stop and reconcile occupancy: %w", hostID, err)

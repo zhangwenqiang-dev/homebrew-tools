@@ -15,6 +15,12 @@ import (
 )
 
 type macCatalogPlanKey struct{}
+type macCatalogOwnerKey struct{}
+
+func macCatalogOwner(ctx context.Context) string {
+	owner, _ := ctx.Value(macCatalogOwnerKey{}).(string)
+	return owner
+}
 
 func validMacCatalogPlanToken(token string) bool {
 	_, err := hex.DecodeString(token)
@@ -115,8 +121,8 @@ func macCatalogCandidateToken(plan MacPlan, candidate AWSCreateAttempt) string {
 }
 
 // The domain marker invalidates confirmations issued for the older single row.
-func macCatalogCandidatesToken(plan MacPlan, candidates []AWSCreateAttempt) string {
-	fields := []string{"cm-mac-catalog-list-v1", plan.ResourceName,
+func macCatalogCandidatesToken(plan MacPlan, candidates []AWSCreateAttempt, owner string) string {
+	fields := []string{"cm-mac-catalog-list-v1", owner, plan.ResourceName,
 		plan.ElasticIPOwnerTag.Key, plan.ElasticIPOwnerTag.Value}
 	for _, tag := range plan.Tags {
 		fields = append(fields, tag.Key, tag.Value)
@@ -160,7 +166,19 @@ func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan
 	if len(ranked) == 0 {
 		return nil, fmt.Errorf("no eligible Mac candidate with a compatible AMI and an hourly price: %s", FormatAWSCreateCandidates(candidates))
 	}
-	ranked[0].CatalogToken = macCatalogCandidatesToken(plan, ranked)
+	if real, ok := client.(RealAWSClient); ok {
+		checked := make(map[string]bool)
+		for _, candidate := range ranked {
+			if checked[candidate.SubnetID] {
+				continue
+			}
+			if err := real.verifyMacCandidateNetwork(ctx, plan, candidate); err != nil {
+				return nil, err
+			}
+			checked[candidate.SubnetID] = true
+		}
+	}
+	ranked[0].CatalogToken = macCatalogCandidatesToken(plan, ranked, macCatalogOwner(ctx))
 	return ranked, nil
 }
 

@@ -2211,6 +2211,13 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 			}
 		}
 		args := []string{"aws", command, req.Profile}
+		if command == "open" {
+			owner := normalizeEmail(req.OwnerEmail)
+			if member, ok := a.currentWebMember(r); ok && member.Role != "admin" {
+				owner = normalizeEmail(member.Email)
+			}
+			r = r.WithContext(context.WithValue(r.Context(), macCatalogOwnerKey{}, owner))
+		}
 		if req.Confirm && command == "open" && req.CatalogPlan != "" {
 			if !validMacCatalogPlanToken(req.CatalogPlan) {
 				writeWebError(w, http.StatusBadRequest, "invalid Mac catalog preview token")
@@ -2964,6 +2971,9 @@ func (a App) prepareAWSJobForResolvedProfile(ctx context.Context, configPath, co
 	job.Command = []string{executable, "aws", command, profile.Name, "--confirm", "--config", configPath}
 	if token := macCatalogPlanToken(ctx); command == "open" && token != "" {
 		job.Command = append(job.Command, "--catalog-plan", token)
+		if owner := macCatalogOwner(ctx); owner != "" {
+			job.Command = append(job.Command, "--catalog-owner", owner)
+		}
 	}
 	job.Notify = notify
 	job.CleanupPaths = append([]string(nil), cleanupPaths...)

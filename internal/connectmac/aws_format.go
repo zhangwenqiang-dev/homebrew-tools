@@ -293,6 +293,10 @@ func formatAWSCreateAttemptTable(title string, attempts []AWSCreateAttempt) stri
 	fmt.Fprintln(&b, title)
 	if attempts[0].CatalogToken != "" {
 		fmt.Fprintf(&b, "Catalog plan: %s\n", attempts[0].CatalogToken)
+		if title == "Create candidates:" {
+			fmt.Fprintln(&b, "Confirmation covers the ordered candidates below and allocates at most one Dedicated Host.")
+			fmt.Fprintln(&b, "Only a confirmed capacity rejection with no allocated host permits fallback.")
+		}
 	}
 	fmt.Fprint(&b, formatRows(rows))
 	return b.String()

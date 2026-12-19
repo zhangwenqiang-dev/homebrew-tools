@@ -2,6 +2,7 @@ package connectmac
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -124,7 +125,9 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 		if macCatalogPlanToken(ctx) != candidates[0].CatalogToken {
 			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("Mac selection changed or was not confirmed; generate a new preview")
 		}
-		candidates = candidates[:1]
+		if guard == nil {
+			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("catalog allocation requires the shared EIP lock")
+		}
 		status, err := client.DescribeStatus(ctx, plan)
 		if err != nil {
 			return MacPlan{}, AWSCreateResult{}, err
@@ -132,11 +135,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 		if action := AWSOpenAction(status); action.Kind != "create" {
 			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("Mac resource state changed: %s; generate a new preview", action.Detail)
 		}
-		if real, ok := client.(RealAWSClient); ok {
-			if err := real.verifyMacCatalogAMI(ctx, candidates[0]); err != nil {
-				return MacPlan{}, AWSCreateResult{}, err
-			}
-		}
+
 	}
 	for _, candidate := range candidates {
 		attempt := candidate
@@ -144,6 +143,13 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			attempts = append(attempts, attempt)
 			lastErr = fmt.Errorf("%s", attempt.Detail)
 			continue
+		}
+		if s.ReadMacCatalog != nil {
+			if real, ok := client.(RealAWSClient); ok {
+				if err := real.verifyMacLaunchCandidate(ctx, plan, attempt); err != nil {
+					return MacPlan{}, AWSCreateResult{}, err
+				}
+			}
 		}
 		attemptPlan := plan
 		attemptPlan.SubnetID = attempt.SubnetID
@@ -156,10 +162,19 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			attempt.Detail = err.Error()
 			attempts = append(attempts, attempt)
 			lastErr = err
-			if guard != nil {
-				return MacPlan{}, AWSCreateResult{}, AWSCreateAttemptsError{Attempts: attempts, Stage: "allocate-host", HostID: hostID, Cause: err}
+			failure := AWSCreateAttemptsError{Attempts: attempts, Stage: "allocate-host", HostID: hostID, Cause: err}
+			if s.ReadMacCatalog == nil || guard == nil || hostID != "" || !errors.Is(err, errMacCapacityRejected) {
+				return MacPlan{}, AWSCreateResult{}, failure
 			}
-			continue
+			state, status, reconcileErr := reconcileMacEIP(ctx, client, plan, guard)
+			if reconcileErr == nil && state == (awsEIPOccupancy{}) && AWSOpenAction(status).Kind == "create" {
+				continue
+			}
+			if reconcileErr == nil {
+				reconcileErr = fmt.Errorf("EIP %s is no longer available for fallback", plan.ElasticIPAllocationID)
+			}
+			failure.Cause = errors.Join(err, reconcileErr)
+			return MacPlan{}, AWSCreateResult{}, failure
 		}
 		attempt.Detail = fmt.Sprintf("host=%s", hostID)
 		s.progress("aws_open phase=run_instance host=%s ami=%s subnet=%s", hostID, attempt.AMI, attempt.SubnetID)

@@ -40,3 +40,21 @@ func TestMacCatalogRanksArchitectureVersionThenPrice(t *testing.T) {
 		t.Fatal("changed hourly price must invalidate confirmation")
 	}
 }
+
+func TestMacCatalogConfirmationCoversLaterCandidatesAndOrder(t *testing.T) {
+	plan := MacPlan{Region: "us-west-2"}
+	candidates := []AWSCreateAttempt{
+		{InstanceType: "mac2.metal", AvailabilityZoneID: "usw2-az1", USDPerHour: .65},
+		{InstanceType: "mac2.metal", AvailabilityZoneID: "usw2-az2", USDPerHour: .65},
+	}
+	token := macCatalogCandidatesToken(plan, candidates, "owner@example.com")
+	changed := slices.Clone(candidates)
+	changed[1].AMI = "ami-changed"
+	reversed := []AWSCreateAttempt{candidates[1], candidates[0]}
+	if token == macCatalogCandidatesToken(plan, changed, "owner@example.com") ||
+		token == macCatalogCandidatesToken(plan, reversed, "owner@example.com") ||
+		token == macCatalogCandidatesToken(plan, candidates, "other@example.com") ||
+		token == macCatalogCandidateToken(plan, candidates[0]) {
+		t.Fatal("confirmation must bind the entire ordered list")
+	}
+}

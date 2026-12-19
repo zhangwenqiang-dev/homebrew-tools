@@ -3142,7 +3142,7 @@ cm local-agent start</pre>
         });
         const outputText = (body.output || "") + (body.error || "");
         setOutput(outputText);
-        state.pendingAWS = { command, profile: p.name, previewSucceeded: true, catalogPlan: outputText.match(/^Catalog plan: ([a-f0-9]{64})$/m)?.[1] };
+        state.pendingAWS = { command, profile: p.name, previewSucceeded: true, ownerEmail, catalogPlan: outputText.match(/^Catalog plan: ([a-f0-9]{64})$/m)?.[1] };
         showAWSConfirm(command, p, outputText);
         setStatus(command === "open" ? "打开预览完成" : "释放预览完成");
         await Promise.all([refreshStatus(p.name, false), loadEvents(false)]);
@@ -3187,6 +3187,9 @@ cm local-agent start</pre>
           field: $("awsConfirmCloseBtn"),
         };
       }
+      if (pending.command === "open" && pending.catalogPlan && pending.ownerEmail !== ownerEmail) {
+        return { valid: false, message: "负责人已变化，请重新预览。" };
+      }
       const model = pendingAWSActionModel(profile);
       const action = pending.command === "open" ? model.actions.open : model.actions.release;
       if (!action?.enabled) return { valid: false, message: action?.reason || "当前状态不允许执行此操作。" };
@@ -3213,7 +3216,9 @@ cm local-agent start</pre>
       } else {
         $("awsConfirmHint").textContent = state.pendingAWS?.command === "destroy"
           ? "请核对即将释放的 AWS 资源。"
-          : "请核对即将打开的 Mac。";
+          : state.pendingAWS?.catalogPlan
+            ? "确认后按预览顺序尝试，最多分配一台主机。仅明确容量不足且未分配时才继续。"
+            : "请核对即将打开的 Mac。";
       }
       return validation;
     }
@@ -3234,6 +3239,7 @@ cm local-agent start</pre>
       ).join("");
       $("awsConfirmEIPNotice").classList.toggle("hidden", !isDestroy);
       $("awsConfirmOutput").textContent = outputText || "";
+      $("awsConfirmOutput").closest("details").open = !!state.pendingAWS?.catalogPlan;
       $("runAWSConfirmBtn").textContent = isDestroy ? "确认释放" : "确认打开";
       setButtonVariant($("runAWSConfirmBtn"), isDestroy ? "danger" : "primary");
       renderAWSConfirmValidation();

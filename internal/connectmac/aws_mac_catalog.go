@@ -277,3 +277,61 @@ func (c RealAWSClient) macOSVersionForAMI(ctx context.Context, imageID string) s
 	}
 	return ""
 }
+
+func (c RealAWSClient) verifyMacLaunchCandidate(ctx context.Context, plan MacPlan, candidate AWSCreateAttempt) error {
+	if err := c.verifyMacCatalogAMI(ctx, candidate); err != nil {
+		return err
+	}
+	return c.verifyMacCandidateNetwork(ctx, plan, candidate)
+}
+
+func (c RealAWSClient) verifyMacCandidateNetwork(ctx context.Context, plan MacPlan, candidate AWSCreateAttempt) error {
+	subnets, err := c.ec2.DescribeSubnets(ctx, &ec2.DescribeSubnetsInput{SubnetIds: []string{candidate.SubnetID}})
+	if err != nil {
+		return fmt.Errorf("verify candidate subnet: %w", err)
+	}
+	if len(subnets.Subnets) != 1 || aws.ToString(subnets.Subnets[0].AvailabilityZoneId) != candidate.AvailabilityZoneID ||
+		subnets.Subnets[0].State != ec2types.SubnetStateAvailable {
+		return fmt.Errorf("subnet %s is not available in %s", candidate.SubnetID, candidate.AvailabilityZoneID)
+	}
+	vpc := aws.ToString(subnets.Subnets[0].VpcId)
+	groups, err := c.ec2.DescribeSecurityGroups(ctx, &ec2.DescribeSecurityGroupsInput{GroupIds: []string{plan.SecurityGroupID}})
+	if err != nil {
+		return fmt.Errorf("verify candidate security group: %w", err)
+	}
+	if vpc == "" || len(groups.SecurityGroups) != 1 || aws.ToString(groups.SecurityGroups[0].VpcId) != vpc {
+		return fmt.Errorf("subnet %s and security group %s must belong to the same VPC", candidate.SubnetID, plan.SecurityGroupID)
+	}
+
+	pages := ec2.NewDescribeRouteTablesPaginator(c.ec2, &ec2.DescribeRouteTablesInput{
+		Filters: []ec2types.Filter{{Name: aws.String("vpc-id"), Values: []string{vpc}}},
+	})
+	var mainPublic bool
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return fmt.Errorf("verify candidate subnet routing: %w", err)
+		}
+		for _, table := range page.RouteTables {
+			public := slices.ContainsFunc(table.Routes, func(route ec2types.Route) bool {
+				return aws.ToString(route.DestinationCidrBlock) == "0.0.0.0/0" &&
+					route.State == ec2types.RouteStateActive && strings.HasPrefix(aws.ToString(route.GatewayId), "igw-")
+			})
+			for _, association := range table.Associations {
+				if aws.ToString(association.SubnetId) == candidate.SubnetID {
+					if public {
+						return nil
+					}
+					return fmt.Errorf("subnet %s has no active IPv4 internet gateway route", candidate.SubnetID)
+				}
+				if aws.ToBool(association.Main) {
+					mainPublic = public
+				}
+			}
+		}
+	}
+	if !mainPublic {
+		return fmt.Errorf("subnet %s has no active IPv4 internet gateway route", candidate.SubnetID)
+	}
+	return nil
+}
