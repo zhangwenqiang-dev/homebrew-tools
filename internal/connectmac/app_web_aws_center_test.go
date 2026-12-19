@@ -2,9 +2,11 @@ package connectmac
 
 import (
 	"errors"
-
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -118,5 +120,28 @@ func TestManagedProfileReferencesAWSRegistryID(t *testing.T) {
 	profile.AWS.ProfileSourceID = "missing"
 	if _, err := store.UpsertManagedProfile(profile); !errors.Is(err, errManagedAWSProfileSourceMissing) {
 		t.Fatalf("nonexistent primary key: %v", err)
+	}
+}
+
+func TestAWSProfileRegistryRequiresAdministrator(t *testing.T) {
+	app, handler, admin, operator := newWebTransferTestApp(t)
+	const path = "/api/aws/profiles"
+	const body = `{"profile":"test-source","region":"us-west-2"}`
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		anonymous := httptest.NewRecorder()
+		handler.ServeHTTP(anonymous, httptest.NewRequest(method, path, strings.NewReader(body)))
+		if anonymous.Code != http.StatusUnauthorized {
+			t.Fatalf("anonymous %s status = %d", method, anonymous.Code)
+		}
+		denied := serveWebTransfer(t, &app, handler, operator, method, path, body)
+		if denied.Code != http.StatusUnauthorized {
+			t.Fatalf("operator %s status = %d", method, denied.Code)
+		}
+	}
+	if rec := serveWebTransfer(t, &app, handler, admin, http.MethodPost, path, body); rec.Code != http.StatusOK {
+		t.Fatalf("admin POST status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := serveWebTransfer(t, &app, handler, admin, http.MethodGet, path, ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "test-source") {
+		t.Fatalf("admin GET status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 }

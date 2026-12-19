@@ -815,7 +815,7 @@ cm local-agent start</pre>
       <nav class="sidebar nav nav-pills cm-admin-nav" aria-label="管理页面导航">
         <button class="nav-btn active nav-link" data-view="profilesView">首页</button>
         <button class="nav-btn admin-only nav-link" data-view="profilesAdminView">Profiles</button>
-        <button class="nav-btn admin-only nav-link" data-view="awsCenterView">AWS 中心</button>
+        <button class="nav-btn admin-only nav-link hidden" data-view="awsCenterView">AWS 中心</button>
         <button class="nav-btn admin-only nav-link" data-view="macCatalogView">Mac 镜像目录</button>
         <button class="nav-btn nav-link" data-view="jobsView">后台任务</button>
         <button class="nav-btn admin-only nav-link" data-view="userManagementView">用户管理</button>
@@ -1937,7 +1937,7 @@ cm local-agent start</pre>
         $("includeSystemEvents").checked = false;
         state.eventIncludeSystem = false;
       }
-      if (!isAdmin() && (state.view === "userManagementView" || state.view === "profilesAdminView" || state.view === "macCatalogView")) {
+      if (!isAdmin() && (state.view === "userManagementView" || state.view === "profilesAdminView" || state.view === "macCatalogView" || state.view === "awsCenterView")) {
         showView("profilesView", { history: "replace" });
       }
     }
@@ -2296,12 +2296,12 @@ cm local-agent start</pre>
     }
 
     async function refreshAWSProfiles() {
-      if (awsCenterSaving) return;
+      if (!isAdmin() || awsCenterSaving) return;
       const request = Symbol();
       awsCenterRequest = request;
       try {
         const {data} = await api("/api/aws/profiles", {timeoutMs: componentLoadTimeoutMS});
-        if (awsCenterRequest === request) renderAWSProfiles(data?.sources || []);
+        if (isAdmin() && awsCenterRequest === request) renderAWSProfiles(data?.sources || []);
       } catch (err) {
         if (awsCenterRequest === request && state.view === "awsCenterView") {
           setAWSCenterStatus(sanitizedOperationMessage(err));
