@@ -708,7 +708,11 @@ func (a App) newWebHandler(configPath string) http.Handler {
 			writeWebError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		w.Header().Set("Cache-Control", "public, max-age=86400")
+		if strings.HasSuffix(r.URL.Path, ".js") {
+			w.Header().Set("Cache-Control", "no-store")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=86400")
+		}
 		http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(dir, "assets")))).ServeHTTP(w, r)
 	})
 	mux.HandleFunc("/api/auth/me", a.webAuthMeHandler())

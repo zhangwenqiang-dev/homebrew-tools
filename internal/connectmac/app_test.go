@@ -4230,6 +4230,14 @@ func TestAppWebServesAssets(t *testing.T) {
 		t.Fatalf("asset body = %s", rec.Body.String())
 	}
 
+	writeFile(t, filepath.Join(webDir, "assets", "connectmac-workbench.js"), "window.ConnectMacWorkbench = {};")
+	req = httptest.NewRequest(http.MethodGet, "/assets/connectmac-workbench.js?v=2", nil)
+	rec = httptest.NewRecorder()
+	app.newWebHandler(DefaultConfigPath).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("script response status = %d, Cache-Control = %q", rec.Code, rec.Header().Get("Cache-Control"))
+	}
+
 	req = httptest.NewRequest(http.MethodPost, "/assets/connectmac-mark.svg", nil)
 	rec = httptest.NewRecorder()
 	app.newWebHandler(DefaultConfigPath).ServeHTTP(rec, req)

@@ -1178,7 +1178,7 @@ cm local-agent start</pre>
     </div>
   </div>
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
-  <script src="assets/connectmac-workbench.js"></script>
+  <script src="assets/connectmac-workbench.js?v=2"></script>
   <script>
     const state = { profiles: [], members: [], managedProfiles: [], reminders: {}, profileOwners: {}, confirmOpenOwners: {}, statuses: {}, jobs: [], selected: "", selectedMemberProfileEmail: "", selectedMemberPasswordEmail: "", editingMemberEmail: "", editingManagedProfile: "", selectedTokenEmail: "", selectedTokenSelf: false, view: "profilesView", userViewMode: "personal", statusRefreshRequests: new Map(), terminalConnectedProfiles: new Set(), busy: false, autoReleaseSubmitting: false, pendingAutoRelease: null, auth: null, challenge: null, accountChallenge: null, settings: {}, clientConfig: { user_api: "" }, localAgent: { secureURL: "https://127.0.0.1:18765", legacyURL: "http://127.0.0.1:18765", url: "", online: false, errorReason: "" }, localAgentMonitor: null, pendingAWS: null, eventItems: [], eventCursor: "", eventProfile: "", eventIncludeSystem: false, syncHistory: [], syncHistoryGenerations: {}, transferMilestones: {}, transferMissingConfirmations: {}, pendingTerminalSyncs: {}, terminalSyncGeneration: 0, terminalSyncRequests: new Set(), syncJobs: {}, syncLoadedJobs: {}, syncJobsLoading: {}, syncJobsGenerations: {}, syncJobsRequests: {}, syncViewGeneration: 0, syncPollTimers: {}, syncPollRequests: {}, syncPollUnavailable: {}, picker: { target: "", path: "", parent: "", entries: [] }, terminal: { socket: null, profile: "", manualClose: false, returnOnClose: false, connectionGeneration: 0, buffer: "", xterm: null, xtermReady: false, xtermMissingWarned: false } };
     const dialogTriggers = new WeakMap();
@@ -1839,7 +1839,6 @@ cm local-agent start</pre>
         await loadChallenge().catch(() => {});
         return false;
       }
-      showApp();
       return true;
     }
 
@@ -1993,10 +1992,6 @@ cm local-agent start</pre>
       }
     }
 
-    function delay(ms) {
-      return new Promise((resolve) => setTimeout(resolve, ms));
-    }
-
     async function submitAuth() {
       const setupRequired = !!state.auth?.setup_required;
       const payload = {
@@ -2013,24 +2008,27 @@ cm local-agent start</pre>
       }
       setBusy(true, setupRequired ? "正在创建管理员..." : "正在登录...");
       try {
-        const body = await api(setupRequired ? "/api/auth/setup" : "/api/auth/login", {
-          method: "POST",
-          body: JSON.stringify(payload)
-        });
-        state.auth = body.data || {};
-        if (!state.auth.member?.email) {
-          throw new Error("登录信息不完整，请重新登录。");
+        try {
+          const body = await api(setupRequired ? "/api/auth/setup" : "/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          if (!body.data?.authenticated || !body.data.member?.email) {
+            throw new Error("登录信息不完整，请重新登录。");
+          }
+          state.auth = body.data;
+        } catch (err) {
+          await loadChallenge();
+          $("authStatus").textContent = sanitizedOperationMessage(err);
+          return;
         }
-        setBusy(true, setupRequired ? "管理员创建成功，正在加载管理页面..." : "登录成功，正在加载管理页面...");
-        await Promise.all([loadAppData({ keepBusy: true }), delay(450)]);
-        showApp();
         $("authStatus").textContent = "";
+        showApp();
+        await loadAppData({ keepBusy: true });
       } catch (err) {
-        $("authStatus").textContent = String(err.message || err);
-        await loadChallenge().catch(() => {});
+        showOperationError("管理页面加载失败，请刷新重试", err);
       } finally {
         setBusy(false);
-        renderSelected();
       }
     }
 
@@ -2601,7 +2599,7 @@ cm local-agent start</pre>
         mobile: workbenchMobileMedia.matches,
         localAgentOnline: state.localAgent.online,
         busy: state.busy,
-        canContinueRelease: ConnectMacWorkbench.canContinueRelease(jobs, p?.name, reminder),
+        canContinueRelease: ConnectMacWorkbench.canContinueRelease?.(jobs, p?.name, reminder),
         canOperate: ["operator", "admin"].includes(state.auth?.member?.role),
         canAdmin: isAdmin(),
       });
@@ -2698,6 +2696,7 @@ cm local-agent start</pre>
     }
 
     function renderSelected() {
+      if (!state.auth?.authenticated || !state.auth.member?.email) return;
       const p = selectedProfile();
       $("selectedProfileName").textContent = p ? p.name : "未选择";
       $("selectedAppleEmail").textContent = p ? (p.apple_email || "无 Apple 邮箱") : "-";
@@ -2707,7 +2706,7 @@ cm local-agent start</pre>
       const reminder = p ? state.reminders[p.name] : null;
       const model = renderWorkbench(p, status, reminder);
       const task = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p?.name || "");
-      $("workbenchEmptyTask").textContent = ConnectMacWorkbench.lifecycleResult(state.jobs, p?.name) || "暂无后台任务";
+      $("workbenchEmptyTask").textContent = ConnectMacWorkbench.lifecycleResult?.(state.jobs, p?.name) || "暂无后台任务";
       $("workbenchEmptyTask").classList.toggle("hidden", !!task);
       $("workbenchActiveTask").classList.toggle("hidden", !task);
       $("workbenchActiveTask").setAttribute("aria-busy", String(!!task?.running));
@@ -3076,7 +3075,7 @@ cm local-agent start</pre>
       if (!p) return false;
       const activeTask = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p.name);
       if (activeTask && !(command === "destroy" &&
-          ConnectMacWorkbench.canContinueRelease(state.jobs, p.name, state.reminders[p.name]))) {
+          ConnectMacWorkbench.canContinueRelease?.(state.jobs, p.name, state.reminders[p.name]))) {
         setStatus(activeTask.label);
         renderSelected();
         return false;
@@ -3138,7 +3137,7 @@ cm local-agent start</pre>
       if (!p) return;
       const activeTask = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p.name);
       if (activeTask && !(command === "destroy" &&
-          ConnectMacWorkbench.canContinueRelease(state.jobs, p.name, state.reminders[p.name]))) {
+          ConnectMacWorkbench.canContinueRelease?.(state.jobs, p.name, state.reminders[p.name]))) {
         setStatus(activeTask.label);
         renderSelected();
         return;
@@ -3181,7 +3180,7 @@ cm local-agent start</pre>
         mobile: workbenchMobileMedia.matches,
         localAgentOnline: state.localAgent.online,
         busy: false,
-        canContinueRelease: ConnectMacWorkbench.canContinueRelease(state.jobs, profile.name, state.reminders[profile.name]),
+        canContinueRelease: ConnectMacWorkbench.canContinueRelease?.(state.jobs, profile.name, state.reminders[profile.name]),
         canOperate: ["operator", "admin"].includes(state.auth?.member?.role),
         canAdmin: isAdmin(),
       });
@@ -5837,13 +5836,25 @@ cm local-agent start</pre>
     renderLocalAgentStatus();
     startLocalAgentMonitor();
     detectLocalAgent();
-    loadClientConfig().then(() => loadAuth()).then((ok) => {
-      if (ok) return loadAppData().then(() => detectLocalAgent());
-      return null;
-    }).catch((err) => {
-      $("challengeQuestion").textContent = "校验题加载失败";
-      $("authStatus").textContent = String(err.message || err);
-      showAuth();
+    async function initializeApp() {
+      await loadClientConfig().catch(() => {});
+      let authenticated;
+      try {
+        authenticated = await loadAuth();
+      } catch (err) {
+        showAuth();
+        await loadChallenge();
+        $("authStatus").textContent = "无法确认登录状态，请刷新重试";
+        return;
+      }
+      if (!authenticated) return;
+      showApp();
+      await loadAppData();
+      detectLocalAgent();
+    }
+
+    void initializeApp().catch((err) => {
+      showOperationError("管理页面加载失败，请刷新重试", err);
     });
   </script>
 </body>
