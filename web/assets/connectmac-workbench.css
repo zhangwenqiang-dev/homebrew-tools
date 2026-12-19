@@ -96,15 +96,10 @@ summary:focus-visible,
 
 .workbench-head .selected-title { gap: 5px; }
 
-.workbench-head .selected-profile-name {
+.workbench-head .selected-apple-email {
   font-size: 22px;
+  font-weight: 700;
   letter-spacing: -.025em;
-}
-
-.workbench-identity {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 12px;
 }
 
 .workbench-head .badge {
@@ -255,7 +250,6 @@ summary:focus-visible,
   transform: none;
 }
 
-.selected-profile-name,
 .selected-apple-email,
 .selected-profile-region,
 .profile-card-value {
@@ -426,7 +420,7 @@ summary:focus-visible,
 }
 
 @media (max-width: 820px) {
-  .workbench-head .selected-profile-name {
+  .workbench-head .selected-apple-email {
     font-size: 18px;
   }
 

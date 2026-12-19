@@ -6,7 +6,7 @@
   <title>ConnectMac</title>
   <link rel="icon" type="image/svg+xml" href="assets/connectmac-mark.svg">
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=8">
+  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=9">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
   <script src="/vendor/xterm/xterm.js"></script>
   <style>
@@ -114,14 +114,11 @@
       gap: 2px;
       text-align: left;
     }
-    .selected-profile-name,
     .selected-apple-email,
     .selected-profile-region {
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    .selected-profile-name { font-weight: 700; }
-    .selected-apple-email,
     .selected-profile-region {
       color: var(--muted);
       font-size: 13px;
@@ -810,13 +807,10 @@ cm local-agent start</pre>
 
         <section id="operationsView" class="view hidden workbench cm-admin-view">
           <div class="workbench-head">
-            <h2 class="selected-title">
-              <span id="selectedProfileName" class="selected-profile-name">未选择</span>
-              <span class="workbench-identity">
-                <span id="selectedAppleEmail" class="selected-apple-email">-</span>
-                <span id="selectedProfileRegion" class="selected-profile-region">Region：-</span>
-              </span>
-            </h2>
+            <div class="selected-title">
+              <h2 id="selectedAppleEmail" class="selected-apple-email">未选择</h2>
+              <span id="selectedProfileRegion" class="selected-profile-region">Region：-</span>
+            </div>
             <span id="workbenchStateBadge" class="badge stopped">状态未知</span>
           </div>
           <div class="workbench-grid">
@@ -2733,8 +2727,7 @@ cm local-agent start</pre>
     function renderSelected() {
       if (!state.auth?.authenticated || !state.auth.member?.email) return;
       const p = selectedProfile();
-      $("selectedProfileName").textContent = p ? p.name : "未选择";
-      $("selectedAppleEmail").textContent = p ? (p.apple_email || "无 Apple 邮箱") : "-";
+      $("selectedAppleEmail").textContent = p ? (p.apple_email || "无 Apple 邮箱") : "未选择";
       $("selectedProfileRegion").textContent = "Region：" + (p ? (p.region || "-") : "-");
       const disabled = !p;
       const status = p ? state.statuses[p.name] : null;

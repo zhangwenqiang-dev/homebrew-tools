@@ -258,8 +258,8 @@ func TestWebWorkbenchStructure(t *testing.T) {
 	if !strings.Contains(css, ".workbench {\n  gap: 16px;\n  padding: 0;") {
 		t.Error("workbench must align to the shared content gutters")
 	}
-	if !strings.Contains(css, "@media (max-width: 820px) {\n  .workbench-head .selected-profile-name {\n    font-size: 18px;\n  }") {
-		t.Error("narrow workbench header must use a compact profile title")
+	if !strings.Contains(css, "@media (max-width: 820px) {\n  .workbench-head .selected-apple-email {\n    font-size: 18px;\n  }") {
+		t.Error("narrow workbench header must use a compact Apple account title")
 	}
 }
 
