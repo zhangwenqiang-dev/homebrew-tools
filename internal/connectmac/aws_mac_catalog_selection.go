@@ -54,6 +54,7 @@ func (s MySQLMemberStore) readMacCatalog(ctx context.Context, source macCatalogS
 
 func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreateAttempt) []AWSCreateAttempt {
 	ranked := make([]AWSCreateAttempt, 0, len(candidates))
+	var excluded []AWSCreateAttempt
 	typeOrder := make(map[string]int)
 	for i, candidate := range candidates {
 		if _, exists := typeOrder[candidate.InstanceType]; !exists {
@@ -62,12 +63,20 @@ func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreat
 	}
 	for _, candidate := range candidates {
 		if candidate.Status != "candidate" {
+			excluded = append(excluded, candidate)
 			continue
 		}
+		candidate.AMI = ""
+		candidate.Status, candidate.Detail = "catalog-unavailable", "instance type is absent from the catalog in this availability zone"
 		for _, host := range snapshot.Hosts {
-			if host.InstanceType != candidate.InstanceType || host.USDPerHour <= 0 || !slices.Contains(host.ZoneIDs, candidate.AvailabilityZoneID) {
+			if host.InstanceType != candidate.InstanceType || !slices.Contains(host.ZoneIDs, candidate.AvailabilityZoneID) {
 				continue
 			}
+			if host.USDPerHour <= 0 {
+				candidate.Status, candidate.Detail = "no-price", "no Dedicated Host hourly price in the catalog"
+				break
+			}
+			candidate.Status, candidate.Detail = "no-compatible-ami", "no compatible macOS AMI in the catalog"
 			var candidateCreatedAt string
 			for _, image := range snapshot.Images {
 				if !host.supports(image) {
@@ -85,7 +94,10 @@ func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreat
 			break
 		}
 		if candidate.MacOSVersion != "" {
+			candidate.Status, candidate.Detail = "candidate", "ready for AllocateHost"
 			ranked = append(ranked, candidate)
+		} else {
+			excluded = append(excluded, candidate)
 		}
 	}
 	slices.SortStableFunc(ranked, func(a, b AWSCreateAttempt) int {
@@ -106,7 +118,7 @@ func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreat
 		}
 		return typeOrder[a.InstanceType] - typeOrder[b.InstanceType]
 	})
-	return ranked
+	return append(ranked, excluded...)
 }
 
 func macCatalogCandidateToken(plan MacPlan, candidate AWSCreateAttempt) string {
@@ -136,7 +148,7 @@ func macCatalogCandidatesToken(plan MacPlan, candidates []AWSCreateAttempt, owne
 }
 
 func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg AWSConfig) ([]AWSCreateAttempt, error) {
-	candidates := createCandidates(ctx, client, plan, cfg)
+	candidates := createCandidates(ctx, client, plan, cfg, s.ReadMacCatalog != nil)
 	if s.ReadMacCatalog == nil {
 		return candidates, nil
 	}
@@ -162,24 +174,32 @@ func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan
 	if snapshot.Account == "" || identity.Account != snapshot.Account {
 		return nil, fmt.Errorf("Mac AMI catalog belongs to a different AWS account")
 	}
-	ranked := rankMacCatalogCandidates(snapshot, candidates)
-	if len(ranked) == 0 {
-		return nil, fmt.Errorf("no eligible Mac candidate with a compatible AMI and an hourly price: %s", FormatAWSCreateCandidates(candidates))
-	}
-	if real, ok := client.(RealAWSClient); ok {
-		checked := make(map[string]bool)
-		for _, candidate := range ranked {
-			if checked[candidate.SubnetID] {
-				continue
+	var eligible, excluded []AWSCreateAttempt
+	real, verifyNetwork := client.(RealAWSClient)
+	networkChecks := make(map[string]error)
+	for _, candidate := range rankMacCatalogCandidates(snapshot, candidates) {
+		if verifyNetwork && candidate.Status == "candidate" {
+			err, checked := networkChecks[candidate.SubnetID]
+			if !checked {
+				err = real.verifyMacCandidateNetwork(ctx, plan, candidate)
+				networkChecks[candidate.SubnetID] = err
 			}
-			if err := real.verifyMacCandidateNetwork(ctx, plan, candidate); err != nil {
-				return nil, err
+			if err != nil {
+				candidate.Status, candidate.Detail = "network-excluded", err.Error()
+				candidate.USDPerHour = 0
 			}
-			checked[candidate.SubnetID] = true
+		}
+		if candidate.Status == "candidate" {
+			eligible = append(eligible, candidate)
+		} else {
+			excluded = append(excluded, candidate)
 		}
 	}
-	ranked[0].CatalogToken = macCatalogCandidatesToken(plan, ranked, macCatalogOwner(ctx))
-	return ranked, nil
+	if len(eligible) == 0 {
+		return nil, fmt.Errorf("no eligible Mac candidate with a compatible AMI, hourly price and valid network: %s", FormatAWSCreateCandidates(excluded))
+	}
+	eligible[0].CatalogToken = macCatalogCandidatesToken(plan, eligible, macCatalogOwner(ctx))
+	return append(eligible, excluded...), nil
 }
 
 func (a App) withMacCatalogSelection() App {

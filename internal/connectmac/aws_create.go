@@ -141,7 +141,9 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 		attempt := candidate
 		if attempt.Status != "candidate" {
 			attempts = append(attempts, attempt)
-			lastErr = fmt.Errorf("%s", attempt.Detail)
+			if lastErr == nil {
+				lastErr = fmt.Errorf("%s", attempt.Detail)
+			}
 			continue
 		}
 		if s.ReadMacCatalog != nil {
@@ -232,7 +234,7 @@ func (s AWSService) CreateCandidates(ctx context.Context, profile Profile) (MacP
 	candidates, err := s.newMacCandidates(ctx, client, plan, profile.AWS)
 	return plan, candidates, err
 }
-func createCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg AWSConfig) []AWSCreateAttempt {
+func createCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg AWSConfig, useCatalog bool) []AWSCreateAttempt {
 	quotas, quotaErr := client.DedicatedHostQuotas(ctx, plan.InstanceTypePriority)
 	var inUse map[string]int
 	if quotaErr == nil {
@@ -243,7 +245,7 @@ func createCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg A
 	candidates := make([]AWSCreateAttempt, 0, len(plan.InstanceTypePriority)*len(plan.AvailabilityZoneIDs))
 	for _, instanceType := range plan.InstanceTypePriority {
 		ami := amiForInstanceType(cfg, instanceType)
-		if ami == "" {
+		if ami == "" && !useCatalog {
 			continue
 		}
 		if quota, ok := quotas[instanceType]; quotaErr == nil && inUse != nil && ok && float64(inUse[instanceType]) >= quota {
@@ -260,12 +262,15 @@ func createCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg A
 		}
 		offerings, err := client.InstanceTypeOfferings(ctx, instanceType)
 		if err != nil {
-			candidates = append(candidates, AWSCreateAttempt{
-				InstanceType: instanceType,
-				AMI:          ami,
-				Status:       "failed",
-				Detail:       err.Error(),
-			})
+			for _, zoneID := range plan.AvailabilityZoneIDs {
+				candidates = append(candidates, AWSCreateAttempt{
+					AvailabilityZoneID: zoneID,
+					InstanceType:       instanceType,
+					AMI:                ami,
+					Status:             "failed",
+					Detail:             err.Error(),
+				})
+			}
 			continue
 		}
 		supportedZones := stringSet(offerings)

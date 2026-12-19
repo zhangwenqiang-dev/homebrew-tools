@@ -209,7 +209,7 @@ func TestAWSEIPConfirmedCatalogFallback(t *testing.T) {
 					}}, nil
 			}
 			plan, candidates, err := service.CreateCandidates(context.Background(), profile)
-			if err != nil || len(candidates) != 3 {
+			if err != nil || len(candidates) != 4 || candidates[3].Status != "catalog-unavailable" {
 				t.Fatalf("preview: candidates=%v err=%v", candidates, err)
 			}
 			token := candidates[0].CatalogToken

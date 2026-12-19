@@ -30,9 +30,12 @@ func TestMacCatalogRanksArchitectureVersionThenPrice(t *testing.T) {
 	for _, c := range ranked {
 		actual = append(actual, c.InstanceType+" "+c.AMI)
 	}
-	want := []string{"mac2.metal ami-arm-new", "mac-m4.metal ami-arm-new", "mac1.metal ami-intel"}
+	want := []string{"mac2.metal ami-arm-new", "mac-m4.metal ami-arm-new", "mac1.metal ami-intel", "mac-m4max.metal ", "mac2-m2.metal "}
 	if !slices.Equal(actual, want) {
 		t.Fatalf("ranked = %v, want %v", actual, want)
+	}
+	if ranked[3].Status != "no-compatible-ami" || ranked[4].Status != "catalog-unavailable" {
+		t.Fatalf("missing exclusion reasons: %+v", ranked[3:])
 	}
 	token := macCatalogCandidateToken(MacPlan{Region: "us-west-2"}, ranked[0])
 	ranked[0].USDPerHour = .7
