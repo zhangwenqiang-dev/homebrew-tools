@@ -5247,6 +5247,20 @@ cm local-agent start</pre>
     let profileDefaultsRequest;
     let profileDefaultsTimer;
     let autoFilledEIP = {};
+    let generatedProfileResourceName = "";
+
+    function profileFormAppleEmail() {
+      const email = $("profileFormAppleEmail").value.trim();
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
+    }
+
+    function updateProfileResourceName() {
+      const input = $("profileFormResourceName");
+      if (input.value.trim() && input.value !== generatedProfileResourceName) return;
+      const email = profileFormAppleEmail();
+      generatedProfileResourceName = email ? "xcode-" + email.toLowerCase() : "";
+      input.value = generatedProfileResourceName;
+    }
 
     function stopProfileDefaultsLookup() {
       clearTimeout(profileDefaultsTimer);
@@ -5278,7 +5292,7 @@ cm local-agent start</pre>
         return;
       }
       const appleInput = $("profileFormAppleEmail").value.trim();
-      const apple = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(appleInput) ? appleInput : "";
+      const apple = profileFormAppleEmail();
       const request = new AbortController();
       profileDefaultsRequest = request;
       const scope = new URLSearchParams({aws_profile: profile, region, apple_email: apple});
@@ -5407,6 +5421,7 @@ cm local-agent start</pre>
       $("profileFormTitle").textContent = profile ? "编辑" : "添加";
       resetProfileForm();
       if (profile) fillProfileForm(profile);
+      updateProfileResourceName();
       profileFormScope = currentProfileFormScope();
       $("profileFormScopeNotice").classList.add("hidden");
       profileCatalogLoadError = false;
@@ -5428,6 +5443,7 @@ cm local-agent start</pre>
     }
 
     function resetProfileForm() {
+      generatedProfileResourceName = "";
       stopProfileDefaultsLookup();
       autoFilledEIP = {};
       profileDefaultsStatus("");
@@ -5988,7 +6004,11 @@ cm local-agent start</pre>
       });
     }
 
-    $("profileFormAppleEmail").addEventListener("input", updateAutomaticEIP);
+    $("profileFormAppleEmail").addEventListener("input", () => {
+      updateProfileResourceName();
+      updateAutomaticEIP();
+    });
+    $("profileFormResourceName").addEventListener("input", () => { generatedProfileResourceName = ""; });
     for (const id of ["profileFormEIPAllocation", "profileFormEIPPublic"]) {
       $(id).addEventListener("input", () => { delete autoFilledEIP[id]; });
     }
