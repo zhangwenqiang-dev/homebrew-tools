@@ -20,10 +20,12 @@
 body { background: var(--bg); }
 
 #appShell {
+  position: fixed;
+  inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  height: 100vh;
-  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
 }
 
 #appShell .cm-header {
@@ -70,6 +72,7 @@ body { background: var(--bg); }
 .cm-header .local-agent-status { font-size: 12px; }
 
 #appShell .app-layout.container-fluid {
+  min-width: 0;
   max-width: none;
   min-height: 0;
   gap: 0;
@@ -80,6 +83,7 @@ body { background: var(--bg); }
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior-y: contain;
   padding: clamp(18px, 2.35vw, 34px);
 }
 
@@ -385,24 +389,14 @@ body { background: var(--bg); }
   background-color: var(--bs-tertiary-bg);
 }
 
+/* Keep vertical scrolling in the work area, including over expanded tables. */
 .cm-catalog-table {
-  overflow: auto;
-  overscroll-behavior-inline: contain;
-}
-
-.cm-catalog-disclosure .cm-catalog-table {
-  max-height: 28rem;
+  overflow-x: auto;
 }
 
 .cm-catalog-table table {
   min-width: 38rem;
   table-layout: auto;
-}
-
-.cm-catalog-table thead {
-  position: sticky;
-  top: 0;
-  z-index: 1;
 }
 
 @media (max-width: 720px) {
