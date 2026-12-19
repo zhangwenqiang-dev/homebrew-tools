@@ -350,15 +350,19 @@ func (s AWSService) LaunchOnHostPreview(ctx context.Context, profile Profile, ho
 	if err != nil {
 		return MacPlan{}, AWSLaunchOnHostPreview{}, err
 	}
-	if ami == "" && s.ReadMacCatalog != nil {
+	if s.ReadMacCatalog != nil {
 		snapshot, err := s.verifiedMacCatalog(ctx, client, plan)
 		if err != nil {
 			return MacPlan{}, AWSLaunchOnHostPreview{}, err
 		}
-		matches := rankMacCatalogCandidates(snapshot, []AWSCreateAttempt{{
-			InstanceType: instanceType, AvailabilityZoneID: host.ZoneID, Status: "candidate",
-		}})
-		ami = matches[0].AMI
+		ami = ""
+		for _, model := range snapshot.Hosts {
+			if model.InstanceType == instanceType {
+				image, _ := latestCompatibleMacImage(model, snapshot.Images)
+				ami = image.ID
+				break
+			}
+		}
 	}
 	if ami == "" {
 		return MacPlan{}, AWSLaunchOnHostPreview{}, fmt.Errorf("no architecture-compatible AMI for host instance type %s", instanceType)

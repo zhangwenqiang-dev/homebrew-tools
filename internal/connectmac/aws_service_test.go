@@ -1224,3 +1224,29 @@ func (c *fakeAWSClient) ReleaseHost(ctx context.Context, hostID string) error {
 	}
 	return nil
 }
+
+func TestAWSServiceLaunchOnHostPreviewUsesCurrentCatalogInsteadOfProfileAMI(t *testing.T) {
+	fake := &fakeAWSClient{
+		host: DedicatedHostStatus{HostID: "h-empty", State: "available", InstanceType: "mac2.metal", ZoneID: "usw2-az1"},
+	}
+	service := testAWSService(fake)
+	service.ReadMacCatalog = func(context.Context, macCatalogSource) (macCatalogSnapshot, error) {
+		return macCatalogSnapshot{
+			Account: "123456789012", RefreshedAt: service.Now().Format(time.RFC3339),
+			PricingError: "price lookup unavailable",
+			Hosts: []macCatalogHost{
+				{InstanceType: "mac2.metal", Architecture: "arm64_mac", MinVersion: "11.0"},
+			},
+			Images: []macCatalogImage{
+				{ID: "ami-old", Architecture: "arm64_mac", Version: "15.6"},
+				{ID: "ami-current", Architecture: "arm64_mac", Version: "26.3"},
+			},
+		}, nil
+	}
+	profile := validAWSProfile()
+	profile.AWS.AMI.MacARM = "ami-pinned-in-old-config"
+	_, preview, err := service.LaunchOnHostPreview(context.Background(), profile, "h-empty")
+	if err != nil || preview.AMI != "ami-current" {
+		t.Fatalf("preview = %+v, err = %v", preview, err)
+	}
+}

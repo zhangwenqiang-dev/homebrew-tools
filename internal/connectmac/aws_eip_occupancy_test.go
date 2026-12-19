@@ -275,3 +275,47 @@ func TestAWSEIPPendingNewHostIsRetainedForReuse(t *testing.T) {
 		t.Fatalf("available host must be reused: result=%+v err=%v allocations=%v", result, err, client.allocations)
 	}
 }
+
+func TestAWSEIPReleaseWithoutProfileAMIOrCatalog(t *testing.T) {
+	profile := validAWSProfile()
+	profile.AWS.AMI = AWSAMIConfig{}
+	host := DedicatedHostStatus{HostID: "h-1", State: "available", Tags: managedTestTags()}
+	fake := &fakeAWSClient{host: host, status: AWSStatus{
+		Hosts:     []DedicatedHostStatus{host},
+		Instances: []InstanceStatus{{InstanceID: "i-1", HostID: "h-1", State: "running", Tags: managedTestTags()}},
+		ElasticIP: ElasticIP{AllocationID: profile.AWS.ElasticIPAllocationID, AssociationID: "assoc-1", InstanceID: "i-1"},
+	}}
+	guard := &fakeEIPGuard{}
+	service := testAWSService(fake)
+	service.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+	service.ReadMacCatalog = func(context.Context, macCatalogSource) (macCatalogSnapshot, error) {
+		t.Fatal("release must not read the Mac AMI catalog")
+		return macCatalogSnapshot{}, errors.New("catalog unavailable")
+	}
+
+	ctx := context.Background()
+	app := App{AWSService: service}
+	if errs := app.validateAWSProfile(profile); len(errs) != 0 {
+		t.Fatalf("profile with no AMI failed validation: %v", errs)
+	}
+	plan, status, err := service.StatusWithOptions(ctx, profile, AWSStatusOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := FormatMacDestroyPreviewWithStatus(plan, status)
+	for _, expected := range []string{"host=h-1", "instance=i-1", "elastic_ip=" + profile.AWS.ElasticIPAllocationID, "retained=true"} {
+		if !strings.Contains(preview, expected) {
+			t.Fatalf("preview missing %q: %s", expected, preview)
+		}
+	}
+	_, first, err := service.Destroy(ctx, profile)
+	if err != nil || !slices.Equal(first.TerminatedInstances, []string{"i-1"}) || len(first.DeferredHosts) != 1 ||
+		!first.DisassociatedElasticIP || slices.Contains(fake.calls, "release:h-1") {
+		t.Fatalf("first release = %+v, err = %v, calls = %v", first, err, fake.calls)
+	}
+	_, second, err := service.Destroy(ctx, profile)
+	if err != nil || !slices.Equal(second.ReleasedHosts, []string{"h-1"}) ||
+		second.RetainedElasticIP.AllocationID != profile.AWS.ElasticIPAllocationID {
+		t.Fatalf("second release = %+v, err = %v", second, err)
+	}
+}

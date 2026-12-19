@@ -53,6 +53,21 @@ func (s MySQLMemberStore) readMacCatalog(ctx context.Context, source macCatalogS
 	return snapshot, err
 }
 
+func latestCompatibleMacImage(host macCatalogHost, images []macCatalogImage) (macCatalogImage, bool) {
+	var latest macCatalogImage
+	for _, image := range images {
+		if !host.supports(image) {
+			continue
+		}
+		versionOrder := compareMacImageVersions(image.Version, latest.Version)
+		if latest.Version == "" || versionOrder > 0 || (versionOrder == 0 &&
+			(image.CreatedAt > latest.CreatedAt || image.CreatedAt == latest.CreatedAt && image.ID < latest.ID)) {
+			latest = image
+		}
+	}
+	return latest, latest.Version != ""
+}
+
 func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreateAttempt) []AWSCreateAttempt {
 	ranked := make([]AWSCreateAttempt, 0, len(candidates))
 	var excluded []AWSCreateAttempt
@@ -78,19 +93,10 @@ func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreat
 				break
 			}
 			candidate.Status, candidate.Detail = "no-compatible-ami", "no compatible macOS AMI in the catalog"
-			var candidateCreatedAt string
-			for _, image := range snapshot.Images {
-				if !host.supports(image) {
-					continue
-				}
-				if candidate.MacOSVersion == "" || compareMacImageVersions(image.Version, candidate.MacOSVersion) > 0 ||
-					(compareMacImageVersions(image.Version, candidate.MacOSVersion) == 0 &&
-						(image.CreatedAt > candidateCreatedAt || image.CreatedAt == candidateCreatedAt && image.ID < candidate.AMI)) {
-					candidateCreatedAt = image.CreatedAt
-					candidate.AMI = image.ID
-					candidate.MacOSVersion = image.Version
-					candidate.USDPerHour = host.USDPerHour
-				}
+			if image, ok := latestCompatibleMacImage(host, snapshot.Images); ok {
+				candidate.AMI = image.ID
+				candidate.MacOSVersion = image.Version
+				candidate.USDPerHour = host.USDPerHour
 			}
 			break
 		}
@@ -161,9 +167,6 @@ func (s AWSService) verifiedMacCatalog(ctx context.Context, client AWSClient, pl
 	if err != nil || now.Sub(refreshed) > 48*time.Hour {
 		return macCatalogSnapshot{}, fmt.Errorf("Mac AMI catalog for %s needs a successful refresh", plan.Region)
 	}
-	if snapshot.PricingError != "" {
-		return macCatalogSnapshot{}, fmt.Errorf("Mac AMI catalog has no current Dedicated Host prices: %s", snapshot.PricingError)
-	}
 	identity, err := client.CallerIdentity(ctx)
 	if err != nil {
 		return macCatalogSnapshot{}, err
@@ -184,6 +187,9 @@ func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan
 	snapshot, err := s.verifiedMacCatalog(ctx, client, plan)
 	if err != nil {
 		return nil, err
+	}
+	if snapshot.PricingError != "" {
+		return nil, fmt.Errorf("Mac AMI catalog has no current Dedicated Host prices: %s", snapshot.PricingError)
 	}
 	if err := resolveMacAvailabilityZones(ctx, client, &plan); err != nil {
 		return nil, err

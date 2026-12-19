@@ -710,8 +710,6 @@ cm local-agent start</pre>
         <datalist id="profileAWSKeys"></datalist>
         <datalist id="profileAWSSecurityGroups"></datalist>
         <datalist id="profileAWSSubnets"></datalist>
-        <datalist id="profileAWSIntelAMIs"></datalist>
-        <datalist id="profileAWSARMAMIs"></datalist>
         <label>Profile 名称<input id="profileFormName" placeholder="iossupport-usw2" class="form-control form-control-sm"></label>
         <label>Apple 邮箱<input id="profileFormAppleEmail" placeholder="user@example.com" class="form-control form-control-sm"></label>
         <label class="wide">描述<input id="profileFormDescription" placeholder="苹果账号：user@example.com" class="form-control form-control-sm"></label>
@@ -723,8 +721,6 @@ cm local-agent start</pre>
         <label>Subnet ID<input id="profileFormSubnet" list="profileAWSSubnets" placeholder="subnet-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Allocation ID<input id="profileFormEIPAllocation" placeholder="eipalloc-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Public IP<input id="profileFormEIPPublic" placeholder="54.1.2.3" class="form-control form-control-sm"></label>
-        <label>mac_x86 AMI<input id="profileFormAMIX86" list="profileAWSIntelAMIs" placeholder="自动选择" class="form-control form-control-sm"></label>
-        <label>mac_arm AMI<input id="profileFormAMIARM" list="profileAWSARMAMIs" placeholder="自动选择" class="form-control form-control-sm"></label>
         <div class="wide d-grid gap-1">
           <label>可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="自动选择可用子网所在的可用区" class="form-control form-control-sm"></label>
           <details id="profileFormAZChoice" class="hidden rounded border px-2 py-1">
@@ -5448,10 +5444,6 @@ cm local-agent start</pre>
         if (id === "Subnets") references.forEach((entry) => values.push(...yamlMap(entry.yaml, "subnets_by_az").map((item) => item.value)));
         profileFormOptions("profileAWS" + id, values);
       }
-      for (const [id, architecture] of [["IntelAMIs", "x86_64_mac"], ["ARMAMIs", "arm64_mac"]]) {
-        $("profileAWS" + id).innerHTML = (snapshot?.images || []).filter((image) => image.architecture === architecture).map((image) =>
-          '<option value="' + escapeAttr(image.id) + '">' + escapeHTML("macOS " + image.version) + '</option>').join("");
-      }
       const hosts = snapshot?.hosts || [];
       renderProfileFormCheckChoices("AZ", "AZs", hosts.flatMap((host) => host.zone_ids || []));
       renderProfileFormCheckChoices("Type", "Types", hosts.map((host) => host.instance_type));
@@ -5459,7 +5451,7 @@ cm local-agent start</pre>
         ? "镜像目录暂不可用，仍可手工填写。"
         : !macCatalogLoaded ? "正在读取已同步的 Mac 镜像目录…"
         : !region ? "先从 AWS 中心选择一组配置，再查看对应地区选项。"
-        : snapshot ? "可用区、机型和 AMI 来自已同步目录。网络建议来自同地区的现有配置，请核对固定 EIP。"
+        : snapshot ? "AMI 由 CM 从镜像目录自动选择。网络建议来自同地区的现有配置，请核对固定 EIP。"
         : "此 AWS Profile 和 Region 暂无镜像目录记录，可手工填写。";
     }
 
@@ -5488,7 +5480,7 @@ cm local-agent start</pre>
       if (profileFormScope.profile || profileFormScope.region) {
         $("profileFormScopeNotice").classList.remove("hidden");
         autoFilledEIP = {};
-        for (const key of ["Host", "KeyName", "SecurityGroup", "Subnet", "EIPAllocation", "EIPPublic", "AMIX86", "AMIARM", "AZs", "Types", "SubnetsByAZ"]) {
+        for (const key of ["Host", "KeyName", "SecurityGroup", "Subnet", "EIPAllocation", "EIPPublic", "AZs", "Types", "SubnetsByAZ"]) {
           $("profileForm" + key).value = "";
         }
       }
@@ -5541,7 +5533,7 @@ cm local-agent start</pre>
     }
 
     function profileFormFieldIDs() {
-      return ["profileFormName", "profileFormAppleEmail", "profileFormDescription", "profileFormUser", "profileFormHost", "profileFormResourceName", "profileFormKeyName", "profileFormSecurityGroup", "profileFormSubnet", "profileFormEIPAllocation", "profileFormEIPPublic", "profileFormAMIX86", "profileFormAMIARM", "profileFormAZs", "profileFormTypes", "profileFormSubnetsByAZ", "profileFormTunnelPort", "profileFormIntelFallback"];
+      return ["profileFormName", "profileFormAppleEmail", "profileFormDescription", "profileFormUser", "profileFormHost", "profileFormResourceName", "profileFormKeyName", "profileFormSecurityGroup", "profileFormSubnet", "profileFormEIPAllocation", "profileFormEIPPublic", "profileFormAZs", "profileFormTypes", "profileFormSubnetsByAZ", "profileFormTunnelPort", "profileFormIntelFallback"];
     }
 
     function fillProfileForm(profile) {
@@ -5561,8 +5553,6 @@ cm local-agent start</pre>
       $("profileFormSubnet").value = yamlField(yaml, "subnet_id");
       $("profileFormEIPAllocation").value = yamlField(yaml, "elastic_ip_allocation_id");
       $("profileFormEIPPublic").value = yamlField(yaml, "elastic_ip_public_ip");
-      $("profileFormAMIX86").value = yamlField(yaml, "mac_x86");
-      $("profileFormAMIARM").value = yamlField(yaml, "mac_arm");
       $("profileFormAZs").value = yamlList(yaml, "availability_zone_ids").join(", ");
       $("profileFormTypes").value = yamlList(yaml, "instance_type_priority").join(", ");
       $("profileFormSubnetsByAZ").value = yamlMap(yaml, "subnets_by_az").map((item) => item.key + "=" + item.value).join("\n");
@@ -5652,13 +5642,6 @@ cm local-agent start</pre>
       add("      ", "region", region);
       add("      ", "resource_name", $("profileFormResourceName").value);
       add("      ", "account_email", apple);
-      const amiX86 = $("profileFormAMIX86").value.trim();
-      const amiARM = $("profileFormAMIARM").value.trim();
-      if (amiX86 || amiARM) {
-        lines.push("      ami:");
-        add("        ", "mac_x86", amiX86);
-        add("        ", "mac_arm", amiARM);
-      }
       add("      ", "key_name", $("profileFormKeyName").value);
       add("      ", "subnet_id", $("profileFormSubnet").value);
       const subnetLines = $("profileFormSubnetsByAZ").value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
