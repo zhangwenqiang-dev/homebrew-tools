@@ -158,7 +158,7 @@ func TestWebWorkbenchStructure(t *testing.T) {
 	runAWS := extractWebSource(t, html, "async function runAWS(", "\n    async function previewAWS(")
 	for _, want := range []string{
 		`ConnectMacWorkbench.activeLifecycleTask(state.jobs, p.name)`,
-		`if (activeTask)`,
+		`if (activeTask && !(command === "destroy" &&`,
 		`任务已提交，页面会自动更新进度`,
 		`任务已提交，状态刷新失败，页面将继续自动更新`,
 		`closeAWSConfirm();`,
@@ -188,7 +188,7 @@ func TestWebWorkbenchStructure(t *testing.T) {
 	}
 
 	previewAWS := extractWebSource(t, html, "async function previewAWS(", "\n    function showAWSConfirm(")
-	for _, want := range []string{`if (activeTask)`, `setStatus(activeTask.label);`, `showOperationError(`} {
+	for _, want := range []string{`if (activeTask && !(command === "destroy" &&`, `setStatus(activeTask.label);`, `showOperationError(`} {
 		if !strings.Contains(previewAWS, want) {
 			t.Errorf("previewAWS is missing %q", want)
 		}

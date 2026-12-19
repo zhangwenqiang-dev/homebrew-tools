@@ -75,8 +75,8 @@
       activeLifecycleJob(job, "aws-open", profileName)
     );
     active.sort((left, right) => {
-      if (left.type !== right.type) return left.type === "aws-destroy" ? -1 : 1;
-      return Date.parse(right.started_at || "") - Date.parse(left.started_at || "");
+      const live = (job) => job.status === "starting" || job.status === "running";
+      return Number(live(right)) - Number(live(left)) || newestLifecycleJobFirst(left, right);
     });
     const job = active[0];
     if (!job) return null;
@@ -99,8 +99,31 @@
       request_id: String(job.request_id || job.requestID || ""),
       actor: String(job.actor_name || job.actor_email || job.actor || ""),
       started_at: String(job.started_at || job.startedAt || ""),
+      running: !destroying || job.status === "starting" || job.status === "running",
+      canContinueRelease: destroying && job.status === "deferred" && !job.released_hosts?.length,
       terminal: false,
     };
+  }
+
+  function newestLifecycleJobFirst(left, right) {
+    return Date.parse(right.started_at || "") - Date.parse(left.started_at || "") ||
+      String(right.id || "").localeCompare(String(left.id || ""));
+  }
+
+  function canContinueRelease(jobs, profileName, reminder) {
+    return !ACTIVE_AUTO_RELEASE_STATES.has(reminder?.auto_release_state) &&
+      activeLifecycleTask(jobs, profileName)?.canContinueRelease === true;
+  }
+
+  function releaseResult(jobs, profileName) {
+    if (!profileName || !Array.isArray(jobs)) return "";
+    const job = jobs.filter((item) => item.profile === profileName &&
+      (item.type === "aws-open" || item.type === "aws-destroy") &&
+      item.lifecycle_state !== "superseded").sort(newestLifecycleJobFirst)[0];
+    if (job?.type !== "aws-destroy") return "";
+    if (job.lifecycle_state === "finalized") return "释放完成，固定 EIP 已保留";
+    if (job.lifecycle_state === "failed" || TERMINAL_JOB_STATUSES.has(job.status)) return "释放失败";
+    return "";
   }
 
   function effectiveState(input) {
@@ -191,7 +214,7 @@
     const actions = {
       refresh: action(true, !busy, busy ? operateReason : ""),
       open: action(true, state === "stopped" && operateAllowed, !operateAllowed ? operateReason : (releasing ? releaseReason : "Mac 当前不可打开")),
-      release: action(true, ready && operateAllowed, !operateAllowed ? operateReason : (releasing ? releaseReason : notReadyReason)),
+      release: action(true, (ready || options.canContinueRelease === true) && operateAllowed, !operateAllowed ? operateReason : (releasing ? releaseReason : notReadyReason)),
       connect: action(!mobile, localEnabled, localReason),
       vnc: action(!mobile, localEnabled, localReason),
       transfer: action(!mobile, localEnabled, localReason),
@@ -220,6 +243,8 @@
 
   window.ConnectMacWorkbench = {
     activeLifecycleTask: activeLifecycleTask,
+    canContinueRelease: canContinueRelease,
+    releaseResult: releaseResult,
     effectiveState: effectiveState,
     buildActionModel: buildActionModel,
     stateCopyMap: stateCopyMap,

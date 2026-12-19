@@ -15,6 +15,8 @@ new vm.Script(source, { filename: "web/assets/connectmac-workbench.js" }).runInC
 
 const {
   activeLifecycleTask,
+  canContinueRelease,
+  releaseResult,
   effectiveState,
   buildActionModel,
   stateCopyMap,
@@ -53,6 +55,8 @@ assert.deepEqual(
     request_id: "req-open",
     actor: "Build Owner",
     started_at: "2026-07-31T01:02:03Z",
+    running: true,
+    canContinueRelease: false,
     terminal: false,
   },
 );
@@ -89,6 +93,24 @@ for (const [status, lifecycle_state] of [
 assert.equal(activeLifecycleTask([], "build-mac"), null);
 assert.equal(activeLifecycleTask([{ profile: "build-mac", type: "sync", status: "running" }], "build-mac"), null);
 
+const deferredRelease = {
+  id: "release-1", type: "aws-destroy", profile: "build-mac", status: "deferred",
+  started_at: "2026-07-31T02:03:04Z",
+};
+assert.equal(activeLifecycleTask([deferredRelease], "build-mac").running, false);
+assert.equal(canContinueRelease([deferredRelease], "build-mac"), true);
+assert.equal(canContinueRelease([{ ...deferredRelease, released_hosts: ["h-1"] }], "build-mac"), false);
+assert.equal(canContinueRelease([deferredRelease], "build-mac", { auto_release_state: "retrying" }), false);
+assert.equal(releaseResult([deferredRelease], "build-mac"), "");
+const completedRelease = { ...deferredRelease, lifecycle_state: "finalized" };
+assert.equal(activeLifecycleTask([completedRelease], "build-mac"), null);
+assert.equal(releaseResult([completedRelease], "build-mac"), "释放完成，固定 EIP 已保留");
+const failedRelease = {
+  ...deferredRelease, id: "release-2", started_at: "2026-07-31T02:08:04Z", status: "failed",
+};
+assert.equal(releaseResult([completedRelease, failedRelease], "build-mac"), "释放失败");
+assert.equal(releaseResult([completedRelease, { ...failedRelease, type: "aws-open" }], "build-mac"), "");
+
 const runAWSStart = html.indexOf("async function runAWS(");
 const runAWSEnd = html.indexOf("\n    async function previewAWS(", runAWSStart);
 assert.ok(runAWSStart >= 0 && runAWSEnd > runAWSStart, "runAWS source must be available");
@@ -110,7 +132,7 @@ assert.doesNotMatch(runAWSSource, /activeTask\?\.type/, "any active lifecycle ta
 const previewAWSStart = html.indexOf("async function previewAWS(");
 const previewAWSEnd = html.indexOf("\n    function showAWSConfirm(", previewAWSStart);
 const previewAWSSource = html.slice(previewAWSStart, previewAWSEnd);
-assert.match(previewAWSSource, /if \(activeTask\)/, "any active lifecycle task must block previewAWS");
+assert.match(previewAWSSource, /if \(activeTask && !\(command === "destroy" &&/, "only a release continuation can proceed while a task is deferred");
 assert.doesNotMatch(previewAWSSource, /activeTask\?\.type/, "previewAWS must not allow opposite lifecycle operations");
 
 const apiSectionStart = html.indexOf("function sanitizedOperationMessage(");

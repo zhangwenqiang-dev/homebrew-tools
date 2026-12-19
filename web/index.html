@@ -2601,6 +2601,7 @@ cm local-agent start</pre>
         mobile: workbenchMobileMedia.matches,
         localAgentOnline: state.localAgent.online,
         busy: state.busy,
+        canContinueRelease: ConnectMacWorkbench.canContinueRelease(jobs, p?.name, reminder),
         canOperate: ["operator", "admin"].includes(state.auth?.member?.role),
         canAdmin: isAdmin(),
       });
@@ -2706,12 +2707,17 @@ cm local-agent start</pre>
       const reminder = p ? state.reminders[p.name] : null;
       const model = renderWorkbench(p, status, reminder);
       const task = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p?.name || "");
+      $("workbenchEmptyTask").textContent = ConnectMacWorkbench.releaseResult(state.jobs, p?.name) || "暂无后台任务";
       $("workbenchEmptyTask").classList.toggle("hidden", !!task);
       $("workbenchActiveTask").classList.toggle("hidden", !task);
-      $("workbenchActiveTask").setAttribute("aria-busy", String(!!task));
+      $("workbenchActiveTask").setAttribute("aria-busy", String(!!task?.running));
+      $("workbenchTaskElapsed").classList.toggle("hidden", !task?.running);
+      $("workbenchTaskProgress").classList.toggle("hidden", !task?.running);
       if (task) {
         $("workbenchTaskLabel").textContent = task.label;
-        $("workbenchTaskElapsed").textContent = "已运行：" + formatElapsedSince(task.started_at);
+        if (task.running) {
+          $("workbenchTaskElapsed").textContent = "已运行：" + formatElapsedSince(task.started_at);
+        }
         $("workbenchTaskJobID").textContent = "Job ID：" + (task.id || "-");
         $("workbenchTaskRequestID").textContent = "Request ID：" + (task.request_id || "-");
         $("workbenchTaskActor").textContent = "操作人：" + (task.actor || "-");
@@ -3069,7 +3075,8 @@ cm local-agent start</pre>
       const p = selectedProfile();
       if (!p) return false;
       const activeTask = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p.name);
-      if (activeTask) {
+      if (activeTask && !(command === "destroy" &&
+          ConnectMacWorkbench.canContinueRelease(state.jobs, p.name, state.reminders[p.name]))) {
         setStatus(activeTask.label);
         renderSelected();
         return false;
@@ -3130,7 +3137,8 @@ cm local-agent start</pre>
       const p = selectedProfile();
       if (!p) return;
       const activeTask = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p.name);
-      if (activeTask) {
+      if (activeTask && !(command === "destroy" &&
+          ConnectMacWorkbench.canContinueRelease(state.jobs, p.name, state.reminders[p.name]))) {
         setStatus(activeTask.label);
         renderSelected();
         return;
@@ -3173,6 +3181,7 @@ cm local-agent start</pre>
         mobile: workbenchMobileMedia.matches,
         localAgentOnline: state.localAgent.online,
         busy: false,
+        canContinueRelease: ConnectMacWorkbench.canContinueRelease(state.jobs, profile.name, state.reminders[profile.name]),
         canOperate: ["operator", "admin"].includes(state.auth?.member?.role),
         canAdmin: isAdmin(),
       });
