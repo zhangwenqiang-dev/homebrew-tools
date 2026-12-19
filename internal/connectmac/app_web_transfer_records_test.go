@@ -516,6 +516,9 @@ const state = {
   busy: false
 };
 let persistResult = false;
+let checkFails = false;
+let starts = 0;
+let failures = 0;
 let persistCalls = 0;
 let presentations = 0;
 const profile = {name:"shared"};
@@ -535,7 +538,13 @@ async function recordLocalIntent(profileName, operation) {
   return {data:{request_id:"server-" + operation + "-request"}};
 }
 async function ensureLocalHostKey() {}
-async function localAgentAPI() {
+async function localAgentAPI(path) {
+  if (path === "/sync/check") {
+    if (checkFails) throw new Error("unwritable destination");
+    return {ok:true};
+  }
+  assert.equal(path, "/sync/pull");
+  starts += 1;
   return {data:{job:{
     id:"job-1", transfer_id:"transfer-1", profile:"shared", direction:"pull",
     status:"failed", phase:"failed", percent:48, error:"exit status 23"
@@ -551,9 +560,16 @@ function loadSyncJobs() {}
 function renderProfiles() {}
 function renderSelected() {}
 function presentSyncJob() { presentations += 1; }
-async function failTransferRecord() {}
+async function failTransferRecord() { failures += 1; }
+function showOperationError() {}
 ` + source + `
+checkFails = true;
 await runSync("pull");
+assert.equal(starts, 0);
+assert.equal(failures, 1);
+checkFails = false;
+await runSync("pull");
+assert.equal(starts, 1);
 assert.equal(persistCalls, 1);
 assert.equal(presentations, 0);
 persistResult = true;

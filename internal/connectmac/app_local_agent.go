@@ -1579,6 +1579,7 @@ func (a *App) newLocalAgentHandler() http.Handler {
 	mux.HandleFunc("/terminal/ws", a.localAgentTerminalWSHandler())
 	mux.HandleFunc("/host-key/check", a.localAgentCORS(a.localAgentHostKeyCheckHandler(), true))
 	mux.HandleFunc("/host-key/fix", a.localAgentCORS(a.localAgentHostKeyFixHandler(), true))
+	mux.HandleFunc("/sync/check", a.localAgentCORS(a.localAgentTransferCheckHandler(), true))
 	mux.HandleFunc("/sync/push", a.localAgentCORS(a.localAgentTransferHandler("push"), true))
 	mux.HandleFunc("/sync/pull", a.localAgentCORS(a.localAgentTransferHandler("pull"), true))
 	mux.HandleFunc("/sync/job", a.localAgentCORS(a.localAgentTransferJobHandler(), true))
@@ -1674,6 +1675,14 @@ func (a App) startLocalAgentTransfer(req localAgentRequest, direction, requestID
 		if localPath == "" {
 			return LocalTransferJob{}, fmt.Errorf("local_path is required")
 		}
+		expanded, err := ExpandPath(localPath)
+		if err != nil {
+			return LocalTransferJob{}, err
+		}
+		if strings.HasSuffix(localPath, "/") && !strings.HasSuffix(expanded, "/") {
+			expanded += "/"
+		}
+		localPath = expanded
 		if _, err := os.Stat(localPath); err != nil {
 			return LocalTransferJob{}, fmt.Errorf("read local path %s: %w", localPath, err)
 		}
@@ -2513,19 +2522,27 @@ func (a App) verifiedTunnelPID(profile Profile) int {
 	return state.PID
 }
 
-func writeLocalAgentProfileConfig(req localAgentRequest) (string, string, error) {
+func parseLocalAgentProfile(req localAgentRequest) (Profile, error) {
 	profileYAML := strings.TrimSpace(req.ProfileYAML)
 	if profileYAML == "" {
-		return "", "", localAgentConfigError{Stage: "request", Cause: fmt.Errorf("profile_yaml is required")}
+		return Profile{}, localAgentConfigError{Stage: "request", Cause: fmt.Errorf("profile_yaml is required")}
 	}
 	profile, err := ParseSingleProfileYAML(profileYAML)
 	if err != nil {
-		return "", "", localAgentConfigError{Stage: "request", Cause: err}
+		return Profile{}, localAgentConfigError{Stage: "request", Cause: err}
 	}
 	if strings.TrimSpace(req.Profile) != "" && req.Profile != profile.Name {
-		return "", "", localAgentConfigError{Stage: "request", Cause: fmt.Errorf("profile mismatch: request=%s yaml=%s", req.Profile, profile.Name)}
+		return Profile{}, localAgentConfigError{Stage: "request", Cause: fmt.Errorf("profile mismatch: request=%s yaml=%s", req.Profile, profile.Name)}
 	}
 	profile = applyLocalAgentPrivateProfileFields(profile)
+	return profile, nil
+}
+
+func writeLocalAgentProfileConfig(req localAgentRequest) (string, string, error) {
+	profile, err := parseLocalAgentProfile(req)
+	if err != nil {
+		return "", "", err
+	}
 	dir, err := localAgentProfileDir()
 	if err != nil {
 		return "", "", localAgentConfigError{Stage: "config-write", Cause: err}

@@ -1710,10 +1710,14 @@ cm local-agent start</pre>
         headers,
         body
       });
+      if (path === "/sync/check" && res.status === 404) {
+        throw new Error("本机代理版本较旧。请升级 cm 并重启本机代理后再传输。");
+      }
       const responseBody = await res.json();
       if (!responseBody.ok) {
         const err = new Error((responseBody.error || "") + (responseBody.output ? "\n" + responseBody.output : ""));
         err.status = res.status;
+        err.transferStep = responseBody.data?.step;
         throw err;
       }
       return responseBody;
@@ -4855,6 +4859,12 @@ cm local-agent start</pre>
         const requestID = String(intent?.data?.request_id || "");
         if (!requestID) throw new Error("服务端未返回本机操作请求标识");
         await ensureLocalHostKey(p.name, requestID);
+        setStatus("正在检查传输路径和 SSH 连接...");
+        await localAgentAPI("/sync/check", {
+          method: "POST",
+          body: JSON.stringify(localAgentPayload(p.name, { ...payload, direction })),
+          requestID
+        });
         const body = await localAgentAPI("/sync/" + direction, {
           method: "POST",
           body: JSON.stringify(localAgentPayload(p.name, payload)),
