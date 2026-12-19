@@ -506,7 +506,7 @@ cm local-agent start</pre>
     <div class="picker-card modal-content cm-member-profile-dialog">
       <div class="modal-header gap-3 align-items-start">
         <div class="text-break">
-          <h2 id="memberProfileTitle" class="modal-title">配置成员 Profiles</h2>
+          <h2 id="memberProfileTitle" class="modal-title">苹果账号分配</h2>
           <p id="memberProfileMember" class="small text-body-secondary mb-0 mt-1"></p>
         </div>
         <button id="memberProfileCloseBtn" class="btn btn-sm btn-outline-secondary flex-shrink-0">关闭</button>
@@ -2675,7 +2675,7 @@ cm local-agent start</pre>
         const enabledText = member.enabled ? "启用" : "停用";
         const enabledClass = member.enabled ? "ready" : "stopped";
         const actions = isAdmin() ? "<div class=\"row-actions d-flex flex-wrap gap-3\">" +
-          "<button class=\"btn btn-sm btn-outline-secondary\" data-member-profiles=\"" + escapeAttr(member.email || "") + "\">配置</button>" +
+          "<button class=\"btn btn-sm btn-outline-secondary\" data-member-profiles=\"" + escapeAttr(member.email || "") + "\">苹果账号分配</button>" +
           "<button class=\"btn btn-sm btn-outline-secondary\" data-member-edit=\"" + escapeAttr(member.email || "") + "\">修改</button>" +
           "<button class=\"btn btn-sm btn-outline-secondary\" data-member-password=\"" + escapeAttr(member.email || "") + "\">改密码</button>" +
           "<button class=\"btn btn-sm btn-outline-secondary\" data-member-token=\"" + escapeAttr(member.email || "") + "\">" + (member.has_api_token ? "令牌已生成" : "生成令牌") + "</button>" +
@@ -2806,12 +2806,21 @@ cm local-agent start</pre>
         return;
       }
       const selected = new Set(profileNamesForMember(member.email));
+      const emailCounts = new Map();
+      for (const profile of state.managedProfiles) {
+        const email = profile.apple_email?.trim().toLowerCase();
+        if (email) emailCounts.set(email, (emailCounts.get(email) || 0) + 1);
+      }
       const options = state.managedProfiles.length ? state.managedProfiles.map((profile) => {
         const checked = selected.has(profile.name) ? " checked" : "";
+        const email = profile.apple_email?.trim();
+        const accountLabel = email
+          ? email + (emailCounts.get(email.toLowerCase()) > 1 ? " · " + profile.name : "")
+          : "未配置邮箱 · " + profile.name;
         const status = profile.enabled ? "" : " · 停用";
         return '<label class="cm-member-profile-option"><input class="form-check-input" type="checkbox" data-member-profile-option="' +
-          escapeAttr(profile.name) + '"' + checked + '> <span class="text-break">' + escapeHTML(profile.name + status) + '</span></label>';
-      }).join("") : "<span class=\"muted\">还没有可分配的 Profile。</span>";
+          escapeAttr(profile.name) + '"' + checked + '> <span class="text-break">' + escapeHTML(accountLabel + status) + '</span></label>';
+      }).join("") : "<span class=\"muted\">还没有可分配的苹果账号。</span>";
       $("memberProfileMember").textContent = (member.name || member.email || "") + " · " + (member.email || "");
       $("memberProfileOptions").innerHTML = options;
       renderMemberProfileSelectionCount();
@@ -2820,7 +2829,7 @@ cm local-agent start</pre>
     function renderMemberProfileSelectionCount() {
       const options = $("memberProfileOptions").querySelectorAll("[data-member-profile-option]");
       const selected = Array.from(options).filter((input) => input.checked).length;
-      $("memberProfileSelectionCount").textContent = `已选择 ${selected} / ${options.length} 个 Profile`;
+      $("memberProfileSelectionCount").textContent = `已选择 ${selected} / ${options.length} 个苹果账号`;
     }
 
     function setMemberProfileSelections(checked) {
