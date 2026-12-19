@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1706,6 +1705,7 @@ func (a App) ensureWebMemberProfileAccess(member Member, profileName string) err
 }
 
 type webManagedProfile struct {
+	ID           string         `json:"id"`
 	AWSProfileID string         `json:"aws_profile_id,omitempty"`
 	Name         string         `json:"name"`
 	Description  string         `json:"description"`
@@ -1743,6 +1743,7 @@ func (a App) webManagedProfilesHandler() http.HandlerFunc {
 				continue
 			}
 			item := webManagedProfile{
+				ID:           record.ID,
 				Name:         profile.Name,
 				Description:  profile.Description,
 				AppleEmail:   profile.AWS.AccountEmail,
@@ -1773,6 +1774,7 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 		}
 		var req struct {
 			ProfileYAML     string            `json:"profile_yaml"`
+			ProfileID       string            `json:"profile_id"`
 			OriginalName    string            `json:"original_name"`
 			AWSProfileScope *macCatalogSource `json:"aws_profile_scope"`
 		}
@@ -1789,35 +1791,12 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 			profile.AWS.Profile = req.AWSProfileScope.Profile
 			profile.AWS.Region = req.AWSProfileScope.Region
 		}
-		if req.OriginalName != "" {
-			records, err := a.MemberStore.ListManagedProfiles("")
-			if err != nil {
-				writeWebError(w, http.StatusInternalServerError, "could not read the original profile")
-				return
-			}
-			index := slices.IndexFunc(records, func(record ManagedProfile) bool { return record.Name == req.OriginalName })
-			if index < 0 {
-				writeWebError(w, http.StatusConflict, "the original profile no longer exists")
-				return
-			}
-			original, err := ParseSingleProfileYAML(records[index].ProfileYAML)
-			if err != nil {
-				writeWebError(w, http.StatusConflict, "could not read the original profile configuration")
-				return
-			}
-			profile.IdentityFile, profile.Sync, profile.VNC = original.IdentityFile, original.Sync, original.VNC
-			profile.AWS.Creator, profile.AWS.ShortName = original.AWS.Creator, original.AWS.ShortName
-			if profile.AWS.AccountEmail == original.AWS.AccountEmail &&
-				profile.AWS.ElasticIPAllocationID == original.AWS.ElasticIPAllocationID && original.AWS.ElasticIPOwnerTag.Key != "" {
-				profile.AWS.ElasticIPOwnerTag = original.AWS.ElasticIPOwnerTag
-			}
-			if len(profile.Tunnels) > 0 && len(original.Tunnels) > 0 {
-				port := profile.Tunnels[0].LocalPort
-				profile.Tunnels = original.Tunnels
-				profile.Tunnels[0].LocalPort = port
-			}
+		identity := managedProfileEditIdentity{ID: strings.TrimSpace(req.ProfileID), legacyName: strings.TrimSpace(req.OriginalName)}
+		record, err := a.MemberStore.SaveManagedProfile(profile, identity, nil)
+		if errors.Is(err, errManagedProfileNameExists) || errors.Is(err, errManagedProfileMissing) {
+			writeWebError(w, http.StatusConflict, err.Error())
+			return
 		}
-		record, err := a.MemberStore.UpsertManagedProfile(profile)
 		if err != nil {
 			writeWebError(w, http.StatusBadRequest, err.Error())
 			return

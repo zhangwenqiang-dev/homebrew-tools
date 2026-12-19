@@ -1211,7 +1211,7 @@ cm local-agent start</pre>
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="assets/connectmac-workbench.js?v=2"></script>
   <script>
-    const state = { profiles: [], members: [], managedProfiles: [], reminders: {}, profileOwners: {}, confirmOpenOwners: {}, statuses: {}, jobs: [], selected: "", selectedMemberProfileEmail: "", selectedMemberPasswordEmail: "", editingMemberEmail: "", editingManagedProfile: "", selectedTokenEmail: "", selectedTokenSelf: false, view: "profilesView", userViewMode: "personal", statusRefreshRequests: new Map(), terminalConnectedProfiles: new Set(), busy: false, autoReleaseSubmitting: false, pendingAutoRelease: null, auth: null, challenge: null, accountChallenge: null, settings: {}, clientConfig: { user_api: "" }, localAgent: { secureURL: "https://127.0.0.1:18765", legacyURL: "http://127.0.0.1:18765", url: "", online: false, errorReason: "" }, localAgentMonitor: null, pendingAWS: null, eventItems: [], eventCursor: "", eventProfile: "", eventIncludeSystem: false, syncHistory: [], syncHistoryGenerations: {}, transferMilestones: {}, transferMissingConfirmations: {}, pendingTerminalSyncs: {}, terminalSyncGeneration: 0, terminalSyncRequests: new Set(), syncJobs: {}, syncLoadedJobs: {}, syncJobsLoading: {}, syncJobsGenerations: {}, syncJobsRequests: {}, syncViewGeneration: 0, syncPollTimers: {}, syncPollRequests: {}, syncPollUnavailable: {}, picker: { target: "", path: "", parent: "", entries: [] }, terminal: { socket: null, profile: "", manualClose: false, returnOnClose: false, connectionGeneration: 0, buffer: "", xterm: null, xtermReady: false, xtermMissingWarned: false } };
+    const state = { profiles: [], members: [], managedProfiles: [], reminders: {}, profileOwners: {}, confirmOpenOwners: {}, statuses: {}, jobs: [], selected: "", selectedMemberProfileEmail: "", selectedMemberPasswordEmail: "", editingMemberEmail: "", editingManagedProfile: null, selectedTokenEmail: "", selectedTokenSelf: false, view: "profilesView", userViewMode: "personal", statusRefreshRequests: new Map(), terminalConnectedProfiles: new Set(), busy: false, autoReleaseSubmitting: false, pendingAutoRelease: null, auth: null, challenge: null, accountChallenge: null, settings: {}, clientConfig: { user_api: "" }, localAgent: { secureURL: "https://127.0.0.1:18765", legacyURL: "http://127.0.0.1:18765", url: "", online: false, errorReason: "" }, localAgentMonitor: null, pendingAWS: null, eventItems: [], eventCursor: "", eventProfile: "", eventIncludeSystem: false, syncHistory: [], syncHistoryGenerations: {}, transferMilestones: {}, transferMissingConfirmations: {}, pendingTerminalSyncs: {}, terminalSyncGeneration: 0, terminalSyncRequests: new Set(), syncJobs: {}, syncLoadedJobs: {}, syncJobsLoading: {}, syncJobsGenerations: {}, syncJobsRequests: {}, syncViewGeneration: 0, syncPollTimers: {}, syncPollRequests: {}, syncPollUnavailable: {}, picker: { target: "", path: "", parent: "", entries: [] }, terminal: { socket: null, profile: "", manualClose: false, returnOnClose: false, connectionGeneration: 0, buffer: "", xterm: null, xtermReady: false, xtermMissingWarned: false } };
     const dialogTriggers = new WeakMap();
     const dialogInitialFocus = new WeakMap();
     const pendingDialogInitialFocus = new Set();
@@ -5495,7 +5495,7 @@ cm local-agent start</pre>
     }
 
     function openProfileForm(profile = null) {
-      state.editingManagedProfile = profile?.name || "";
+      state.editingManagedProfile = profile ? {id: profile.id || "", name: profile.name} : null;
       $("profileFormTitle").textContent = profile ? "编辑" : "添加";
       resetProfileForm();
       $("profileFormAWSSource").required = !profile;
@@ -5515,7 +5515,7 @@ cm local-agent start</pre>
     }
 
     function closeProfileForm() {
-      state.editingManagedProfile = "";
+      state.editingManagedProfile = null;
       closeDialog($("profileFormLayer"));
       resetProfileForm();
     }
@@ -5709,7 +5709,8 @@ cm local-agent start</pre>
           method: "POST",
           body: JSON.stringify({
             profile_yaml: profileYAML,
-            original_name: state.editingManagedProfile,
+            profile_id: state.editingManagedProfile?.id || "",
+            original_name: state.editingManagedProfile?.name || "",
             aws_profile_scope: profileFormScope.id ? {profile: profileFormScope.profile, region: profileFormScope.region} : null,
           })
         });

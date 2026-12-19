@@ -533,6 +533,7 @@ func (s MySQLMemberStore) Load() (MemberData, error) {
 	if err := rows.Close(); err != nil {
 		return MemberData{}, err
 	}
+	var profileIDs map[string]string
 	rows, err = db.Query(`SELECT setting_key, COALESCE(setting_value, '') FROM cm_settings`)
 	if err != nil {
 		return MemberData{}, err
@@ -544,6 +545,11 @@ func (s MySQLMemberStore) Load() (MemberData, error) {
 			return MemberData{}, err
 		}
 		switch key {
+		case "managed_profile_ids":
+			if err := json.Unmarshal([]byte(value), &profileIDs); err != nil {
+				rows.Close()
+				return MemberData{}, fmt.Errorf("read managed profile IDs: %w", err)
+			}
 		case "aws_profiles":
 			if err := json.Unmarshal([]byte(value), &out.AWSProfiles); err != nil {
 				rows.Close()
@@ -563,6 +569,9 @@ func (s MySQLMemberStore) Load() (MemberData, error) {
 	}
 	if err := rows.Close(); err != nil {
 		return MemberData{}, err
+	}
+	for i := range out.Profiles {
+		out.Profiles[i].ID = profileIDs[out.Profiles[i].Name]
 	}
 	normalizeMemberData(&out)
 	return out, nil
@@ -641,6 +650,20 @@ func (s MySQLMemberStore) saveUnlocked(data MemberData) error {
 		"default_status_filter": data.Settings.DefaultStatusFilter,
 		"background_confirm":    fmt.Sprintf("%t", data.Settings.BackgroundConfirm),
 		"show_released":         fmt.Sprintf("%t", data.Settings.ShowReleased),
+	}
+	profileIDs := make(map[string]string)
+	for _, profile := range data.Profiles {
+		legacyID := legacyManagedProfileID(profile)
+		if profile.ID != "" && profile.ID != legacyID {
+			profileIDs[profile.Name] = profile.ID
+		}
+	}
+	if len(profileIDs) > 0 {
+		value, err := json.Marshal(profileIDs)
+		if err != nil {
+			return err
+		}
+		settings["managed_profile_ids"] = string(value)
 	}
 	if len(data.AWSProfiles) > 0 {
 		value, err := json.Marshal(data.AWSProfiles)

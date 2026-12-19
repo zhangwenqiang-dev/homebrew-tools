@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -69,6 +70,7 @@ type MemberRepository interface {
 	ChangeAWSProfileSource(original macCatalogSource, replacement *macCatalogSource) ([]macCatalogSource, error)
 	ListManagedProfiles(memberEmail string) ([]ManagedProfile, error)
 	UpsertManagedProfile(profile Profile) (ManagedProfile, error)
+	SaveManagedProfile(profile Profile, identity managedProfileEditIdentity, check managedProfileEditCheck) (ManagedProfile, error)
 	SetManagedProfileEnabled(profileName string, enabled bool) (ManagedProfile, error)
 	DeleteManagedProfile(profileName string) error
 	AssignProfileAccess(profileName, memberEmail string) (ProfileAccess, error)
@@ -152,6 +154,7 @@ type PublicProfileOwner struct {
 }
 
 type ManagedProfile struct {
+	ID          string `json:"id,omitempty"`
 	Name        string `json:"name"`
 	AppleEmail  string `json:"apple_email,omitempty"`
 	Enabled     bool   `json:"enabled"`
@@ -1719,6 +1722,12 @@ func normalizeMemberData(db *MemberData) {
 	if db.Profiles == nil {
 		db.Profiles = []ManagedProfile{}
 	}
+	for i := range db.Profiles {
+		profile := &db.Profiles[i]
+		if profile.ID == "" {
+			profile.ID = legacyManagedProfileID(*profile)
+		}
+	}
 	if db.ProfileAccess == nil {
 		db.ProfileAccess = []ProfileAccess{}
 	}
@@ -2647,6 +2656,10 @@ func resolveManagedAWSProfile(db MemberData, record ManagedProfile) (ManagedProf
 }
 
 func upsertManagedProfileInStore(s memberDataStore, profile Profile) (ManagedProfile, error) {
+	return saveManagedProfileInStore(s, profile, managedProfileEditIdentity{legacyName: strings.TrimSpace(profile.Name), allowUpsert: true}, nil)
+}
+
+func saveManagedProfileInStore(s memberDataStore, profile Profile, identity managedProfileEditIdentity, check managedProfileEditCheck) (ManagedProfile, error) {
 	profile.Name = strings.TrimSpace(profile.Name)
 	if profile.Name == "" {
 		return ManagedProfile{}, errors.New("profile name is required")
@@ -2664,6 +2677,20 @@ func upsertManagedProfileInStore(s memberDataStore, profile Profile) (ManagedPro
 	if err != nil {
 		return ManagedProfile{}, err
 	}
+	index := slices.IndexFunc(db.Profiles, func(record ManagedProfile) bool {
+		if identity.ID != "" {
+			return record.ID == identity.ID
+		}
+		return identity.legacyName != "" && record.Name == identity.legacyName
+	})
+	if index < 0 && (identity.ID != "" || (identity.legacyName != "" && !identity.allowUpsert)) {
+		return ManagedProfile{}, errManagedProfileMissing
+	}
+	for i, record := range db.Profiles {
+		if i != index && strings.EqualFold(record.Name, profile.Name) {
+			return ManagedProfile{}, errManagedProfileNameExists
+		}
+	}
 	source, linked := registeredAWSProfile(db, profile.AWS)
 	if profile.AWS.ProfileSourceID != "" && !linked {
 		return ManagedProfile{}, errManagedAWSProfileSourceMissing
@@ -2674,6 +2701,29 @@ func upsertManagedProfileInStore(s memberDataStore, profile Profile) (ManagedPro
 			return ManagedProfile{}, errors.New("AWS 中心配置已变更，请重新打开 Profile 表单")
 		}
 		profile.AWS.ProfileSourceID = source.ID
+		profile.AWS.Profile, profile.AWS.Region = source.Profile, source.Region
+	}
+	if index >= 0 && !identity.allowUpsert {
+		resolved, err := resolveManagedAWSProfile(db, db.Profiles[index])
+		if err != nil {
+			return ManagedProfile{}, err
+		}
+		original, err := ParseSingleProfileYAML(resolved.ProfileYAML)
+		if err != nil {
+			return ManagedProfile{}, err
+		}
+		preserveManagedProfileDetails(&profile, original)
+		if check != nil {
+			unlock, err := check(original, profile, db)
+			if err != nil {
+				return ManagedProfile{}, err
+			}
+			if unlock != nil {
+				defer unlock()
+			}
+		}
+	}
+	if linked {
 		profile.AWS.Profile, profile.AWS.Region = "", ""
 	}
 	now := s.currentTime().Format(time.RFC3339)
@@ -2685,17 +2735,23 @@ func upsertManagedProfileInStore(s memberDataStore, profile Profile) (ManagedPro
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-	for i := range db.Profiles {
-		if db.Profiles[i].Name == profile.Name {
-			record.CreatedAt = db.Profiles[i].CreatedAt
-			if record.CreatedAt == "" {
-				record.CreatedAt = now
-			}
-			record.Enabled = db.Profiles[i].Enabled
-			db.Profiles[i] = record
-			return record, s.Save(db)
+	if index >= 0 {
+		original := db.Profiles[index]
+		record.ID, record.Enabled = original.ID, original.Enabled
+		if original.CreatedAt != "" {
+			record.CreatedAt = original.CreatedAt
 		}
+		db.Profiles[index] = record
+		if original.Name != record.Name {
+			renameManagedProfileReferences(&db, original.Name, record.Name)
+		}
+		return record, s.Save(db)
 	}
+	token, err := randomToken(16)
+	if err != nil {
+		return ManagedProfile{}, err
+	}
+	record.ID = "cm-profile-" + token
 	db.Profiles = append(db.Profiles, record)
 	return record, s.Save(db)
 }
