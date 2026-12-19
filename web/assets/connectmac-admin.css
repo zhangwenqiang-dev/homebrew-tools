@@ -457,6 +457,54 @@ body { background: var(--bg); }
   margin: 0;
 }
 
+.cm-member-profile-dialog {
+  width: min(100%, 640px);
+  max-height: min(720px, calc(100dvh - 36px));
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.cm-member-profile-toolbar {
+  border-bottom: 1px solid var(--line);
+  background: var(--cm-surface);
+}
+
+.member-profile-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: .5rem;
+  min-height: 0;
+  overflow: auto;
+}
+
+.cm-member-profile-option {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .55rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  cursor: pointer;
+}
+
+.cm-member-profile-option:has(:checked) {
+  background: var(--accent-quiet);
+  border-color: var(--bs-primary-border-subtle);
+}
+
+.cm-member-profile-option .form-check-input {
+  flex: 0 0 auto;
+  width: 1em;
+  min-height: 0;
+  margin: 0;
+}
+
+@media (max-width: 575px) {
+  .member-profile-options { grid-template-columns: minmax(0, 1fr); }
+}
+
 .profile-form-grid.modal-body {
   padding: var(--bs-modal-padding);
   gap: .75rem;

@@ -275,9 +275,6 @@
     .member-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
     .member-form input { width: 190px; }
     .member-form select { width: 128px; }
-    .member-profile-options { display: flex; flex-wrap: wrap; gap: 8px; }
-    .member-profile-options label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
-    .member-profile-options input { width: auto; min-height: auto; }
     .profile-admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: 1rem clamp(1rem, 2vw, 1.5rem); }
     .profile-admin-list { display: grid; gap: 8px; }
     .profile-admin-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
@@ -471,7 +468,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=7">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=8">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -511,17 +508,22 @@ cm local-agent start</pre>
     </div>
   </div>
   <div id="memberProfileLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="memberProfileTitle">
-    <div class="picker-card modal-content">
-      <div class="section-head modal-header">
-        <h2 id="memberProfileTitle" class="modal-title">配置</h2>
-        <button id="memberProfileCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
+    <div class="picker-card modal-content cm-member-profile-dialog">
+      <div class="modal-header gap-3 align-items-start">
+        <div class="text-break">
+          <h2 id="memberProfileTitle" class="modal-title">配置成员 Profiles</h2>
+          <p id="memberProfileMember" class="small text-body-secondary mb-0 mt-1"></p>
+        </div>
+        <button id="memberProfileCloseBtn" class="btn btn-sm btn-outline-secondary flex-shrink-0">关闭</button>
       </div>
-      <div id="memberProfileMember" class="picker-path"></div>
-      <div class="row-actions">
-        <button id="selectAllMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">全选</button>
-        <button id="clearMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">清空</button>
+      <div class="cm-member-profile-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
+        <span id="memberProfileSelectionCount" class="small text-body-secondary" role="status"></span>
+        <div class="d-flex gap-2">
+          <button id="selectAllMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">全选</button>
+          <button id="clearMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">清空</button>
+        </div>
       </div>
-      <div id="memberProfileOptions" class="picker-list member-profile-options"></div>
+      <div id="memberProfileOptions" class="member-profile-options modal-body"></div>
       <div class="picker-actions modal-footer">
         <button id="cancelMemberProfilesBtn" class="btn btn-sm btn-outline-secondary">取消</button>
         <button id="saveMemberProfilesBtn" class="primary btn btn-sm btn-primary">保存</button>
@@ -2518,10 +2520,18 @@ cm local-agent start</pre>
       const options = state.managedProfiles.length ? state.managedProfiles.map((profile) => {
         const checked = selected.has(profile.name) ? " checked" : "";
         const status = profile.enabled ? "" : " · 停用";
-        return "<label><input type=\"checkbox\" data-member-profile-option=\"" + escapeAttr(profile.name) + "\"" + checked + "> " + escapeHTML(profile.name + status) + "</label>";
+        return '<label class="cm-member-profile-option"><input class="form-check-input" type="checkbox" data-member-profile-option="' +
+          escapeAttr(profile.name) + '"' + checked + '> <span class="text-break">' + escapeHTML(profile.name + status) + '</span></label>';
       }).join("") : "<span class=\"muted\">还没有可分配的 Profile。</span>";
       $("memberProfileMember").textContent = (member.name || member.email || "") + " · " + (member.email || "");
       $("memberProfileOptions").innerHTML = options;
+      renderMemberProfileSelectionCount();
+    }
+
+    function renderMemberProfileSelectionCount() {
+      const options = $("memberProfileOptions").querySelectorAll("[data-member-profile-option]");
+      const selected = Array.from(options).filter((input) => input.checked).length;
+      $("memberProfileSelectionCount").textContent = `已选择 ${selected} / ${options.length} 个 Profile`;
     }
 
     function setMemberProfileSelections(checked) {
@@ -2529,6 +2539,7 @@ cm local-agent start</pre>
       document.querySelectorAll("[data-member-profile-option]").forEach((input) => {
         input.checked = checked;
       });
+      renderMemberProfileSelectionCount();
     }
 
     function renderSettingsMemberOptions() {
@@ -5682,6 +5693,7 @@ cm local-agent start</pre>
     $("saveMemberProfilesBtn").addEventListener("click", saveMemberProfiles);
     $("cancelMemberProfilesBtn").addEventListener("click", closeMemberProfileEditor);
     $("memberProfileCloseBtn").addEventListener("click", closeMemberProfileEditor);
+    $("memberProfileOptions").addEventListener("change", renderMemberProfileSelectionCount);
     $("selectAllMemberProfilesBtn").addEventListener("click", () => setMemberProfileSelections(true));
     $("clearMemberProfilesBtn").addEventListener("click", () => setMemberProfileSelections(false));
     $("memberProfileLayer").addEventListener("click", (event) => {
