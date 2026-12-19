@@ -204,7 +204,54 @@ body { background: var(--bg); }
 .cm-admin-view .metric { background: var(--cm-surface); }
 .cm-admin-view .details { gap: 12px; padding: 18px; }
 .cm-admin-view .output { margin: 0 18px 18px; border-radius: 8px; }
-.auth-card { border-radius: var(--cm-radius); padding: 24px; box-shadow: var(--cm-shadow); }
+.auth-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 20px 14px;
+  background: linear-gradient(165deg, var(--cm-rail) 0 26%, var(--bg) 26%);
+}
+
+.auth-card {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 440px);
+  padding: clamp(20px, 5vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--cm-radius);
+}
+
+.cm-auth-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cm-auth-heading img { flex: none; }
+.cm-auth-heading h1 { font-size: 23px; }
+.cm-auth-heading p { margin: 6px 0 0; color: var(--muted); }
+.auth-card .form-grid { gap: 14px; }
+.auth-field { display: grid; gap: 6px; }
+.auth-field label { font-weight: 600; }
+.auth-card .form-control,
+#authSubmitBtn { min-height: 44px; font-size: 16px; }
+
+.cm-auth-challenge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--cm-surface);
+  overflow-wrap: anywhere;
+}
+
+#authStatus:empty { display: none; }
 
 @media (max-width: 980px) {
   #appShell .cm-header {

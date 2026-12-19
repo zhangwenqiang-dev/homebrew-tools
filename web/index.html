@@ -36,28 +36,7 @@
       font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     .hidden { display: none !important; }
-    .auth-screen {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-    }
-    .auth-card {
-      width: min(100%, 440px);
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 18px;
-      display: grid;
-      gap: 12px;
-      box-shadow: 0 10px 30px rgba(16, 24, 40, .08);
-    }
-    .auth-card h1 { font-size: 20px; }
-    .auth-card p { margin: 0; color: var(--muted); }
-    .auth-card input { width: 100%; }
     .form-grid { display: grid; gap: 10px; }
-    .auth-field { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
-    .auth-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     header {
       min-height: 58px;
       display: flex;
@@ -496,7 +475,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=4">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=5">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -718,8 +697,13 @@ cm local-agent start</pre>
   </div>
   <div id="authScreen" class="auth-screen">
     <div class="auth-card card shadow-sm">
-      <h1 id="authTitle">ConnectMac 登录</h1>
-      <p id="authSubtitle">请输入用户名、密码，并完成校验后登录。</p>
+      <div class="cm-auth-heading">
+        <img src="assets/connectmac-mark.svg" width="32" height="32" alt="">
+        <div>
+          <h1 id="authTitle">ConnectMac 登录</h1>
+          <p id="authSubtitle">请输入用户名、密码，并完成校验后登录。</p>
+        </div>
+      </div>
       <div id="setupForm" class="form-grid hidden">
         <div class="auth-field">
           <label for="setupName">管理员姓名</label>
@@ -731,28 +715,28 @@ cm local-agent start</pre>
         </div>
         <div class="auth-field">
           <label for="setupPassword">管理员密码</label>
-          <input id="setupPassword" type="password" placeholder="至少 8 位" class="form-control form-control-sm">
+          <input id="setupPassword" type="password" autocomplete="new-password" placeholder="至少 8 位" class="form-control form-control-sm">
         </div>
       </div>
       <div id="loginForm" class="form-grid">
         <div class="auth-field">
           <label for="loginUsername">用户名 / 邮箱</label>
-          <input id="loginUsername" placeholder="用户名 / 邮箱" class="form-control form-control-sm">
+          <input id="loginUsername" autocomplete="username" placeholder="用户名 / 邮箱" class="form-control form-control-sm">
         </div>
         <div class="auth-field">
           <label for="loginPassword">密码</label>
-          <input id="loginPassword" type="password" placeholder="密码" class="form-control form-control-sm">
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="密码" class="form-control form-control-sm">
         </div>
       </div>
       <div class="form-grid auth-field">
         <label for="challengeAnswer">校验题答案</label>
-        <strong id="challengeQuestion">校验题加载中...</strong>
+        <div class="cm-auth-challenge">
+          <strong id="challengeQuestion">校验题加载中...</strong>
+          <button id="refreshChallengeBtn" type="button" class="btn btn-sm btn-outline-secondary">换一题</button>
+        </div>
         <input id="challengeAnswer" aria-describedby="challengeQuestion" placeholder="请输入上面问题的答案" class="form-control form-control-sm">
       </div>
-      <div class="auth-actions">
-        <button id="refreshChallengeBtn" class="btn btn-sm btn-outline-secondary">换一题</button>
-        <button id="authSubmitBtn" class="primary btn btn-sm btn-primary" disabled>登录</button>
-      </div>
+      <button id="authSubmitBtn" class="primary btn btn-primary w-100" disabled>登录</button>
       <div id="authStatus" class="status-line" role="status" aria-live="polite"></div>
     </div>
   </div>
