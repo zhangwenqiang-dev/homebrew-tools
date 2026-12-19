@@ -124,6 +124,9 @@ func FormatMCPGuideText() string {
 		"- ready: Mac is already usable; next usually cm start <profile>.",
 		"- wait-ready: use cm_aws_wait_ready or wait before SSH/VNC.",
 		"- launch-on-host or create: only execute with confirm=true after user approval.",
+		"- Catalog preview: review the ordered eligible rows and reasons for excluded rows. Pass the approved catalog_plan token when confirming.",
+		"- Catalog fallback: only an explicit capacity rejection with no Host ID and a clean EIP occupancy recheck advances the plan. At most one host is allocated.",
+		"- Pending host: EC2 starts only on an available host. Wait and preview again to reuse the retained host.",
 		"- blocked/error/config: stop, report the reason, and ask for user instruction.",
 		"",
 	}, "\n")

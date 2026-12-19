@@ -3222,7 +3222,7 @@ cm local-agent start</pre>
         $("awsConfirmHint").textContent = state.pendingAWS?.command === "destroy"
           ? "请核对即将释放的 AWS 资源。"
           : state.pendingAWS?.catalogPlan
-            ? "确认后按预览顺序尝试，最多分配一台主机。仅明确容量不足且未分配时才继续。"
+            ? "预览逐项列出排除原因。确认后按顺序尝试可用候选，最多分配一台主机。仅在 AWS 明确报告容量不足、未返回主机 ID 且 EIP 占用复核通过时继续。主机就绪后才启动 EC2。若主机创建中，将保留主机，待可用后重新预览并复用。"
             : "请核对即将打开的 Mac。";
       }
       return validation;

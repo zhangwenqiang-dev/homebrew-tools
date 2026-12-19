@@ -294,8 +294,9 @@ func formatAWSCreateAttemptTable(title string, attempts []AWSCreateAttempt) stri
 	if attempts[0].CatalogToken != "" {
 		fmt.Fprintf(&b, "Catalog plan: %s\n", attempts[0].CatalogToken)
 		if title == "Create candidates:" {
-			fmt.Fprintln(&b, "Confirmation covers the ordered candidates below and allocates at most one Dedicated Host.")
-			fmt.Fprintln(&b, "Only a confirmed capacity rejection with no allocated host permits fallback.")
+			fmt.Fprintln(&b, "Confirmation covers the eligible candidates in order and allocates at most one Dedicated Host. Excluded rows show the reason.")
+			fmt.Fprintln(&b, "Only an explicit capacity rejection with no Host ID and a clean EIP occupancy recheck permits fallback.")
+			fmt.Fprintln(&b, "EC2 starts only when the host is available. If pending, the host is retained for reuse after a new preview.")
 		}
 	}
 	fmt.Fprint(&b, formatRows(rows))

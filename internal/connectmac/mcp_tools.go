@@ -96,7 +96,7 @@ func mcpTools() []map[string]interface{} {
 		mcpTool("cm_aws_create_mac", "Preview or execute AWS Mac creation by profile. Prefer cm_aws_open_mac_by_email for user requests. creator must come from explicit user input when missing; never infer it from context. confirm=true mutates AWS after approval.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"catalog_plan": map[string]string{"type": "string", "description": "Use the token from the approved catalog preview when confirming."},
+				"catalog_plan": map[string]string{"type": "string", "description": "Pass the token from the approved ordered catalog preview. Excluded rows are skipped and at most one host is allocated."},
 				"profile":      stringSchema(),
 				"creator":      stringSchema(),
 				"confirm":      map[string]string{"type": "boolean"},
@@ -106,7 +106,7 @@ func mcpTools() []map[string]interface{} {
 		mcpTool("cm_aws_open_mac_by_email", "Use for 'open/create/start Mac' requests. Requires explicit apple_email. creator must come from explicit user input when missing; never infer it from context. confirm=false previews decision; confirm=true may create/launch/wait after user approval. Returns structuredContent.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"catalog_plan": map[string]string{"type": "string", "description": "Use the token from the approved catalog preview when confirming."},
+				"catalog_plan": map[string]string{"type": "string", "description": "Pass the token from the approved ordered catalog preview. Excluded rows are skipped and at most one host is allocated."},
 				"apple_email":  stringSchema(),
 				"creator":      stringSchema(),
 				"confirm":      map[string]string{"type": "boolean"},

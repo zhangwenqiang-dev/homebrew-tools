@@ -104,6 +104,12 @@ Find by Apple account:
 
 3. Confirm only after review:
    cm aws open <apple-email> --confirm
+   If the preview includes a Catalog plan, also pass --catalog-plan <token>.
+   Review the eligible order and the reason shown for each excluded row.
+   CM advances only after an explicit capacity rejection with no Host ID
+   and a clean EIP occupancy recheck. It allocates at most one host.
+   EC2 starts only when the host is available. For a pending host, wait
+   for it to become available and preview again to reuse the same host.
 
 4. After ready, connect:
    cm ssh <profile>
