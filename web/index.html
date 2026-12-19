@@ -474,7 +474,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=6">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=7">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -930,13 +930,6 @@ cm local-agent start</pre>
             <button id="refreshJobs" class="btn btn-sm btn-outline-secondary">刷新任务</button>
           </div>
           <p id="jobsStatus" class="text-body-secondary small mx-3 mt-3 mb-0 hidden" role="status"></p>
-          <div id="jobsLogPanel" class="output hidden" aria-labelledby="jobsLogTitle">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-              <h3 id="jobsLogTitle" class="h6 mb-0 text-break"></h3>
-              <button id="closeJobsLog" type="button" class="btn btn-sm btn-outline-secondary">关闭日志</button>
-            </div>
-            <pre id="jobsLogOutput" class="mb-0" tabindex="0" aria-labelledby="jobsLogTitle"></pre>
-          </div>
           <div class="table-scroll">
             <table class="table table-hover align-middle mb-0">
               <thead>
@@ -1136,6 +1129,16 @@ cm local-agent start</pre>
         </section>
         <div id="managementSuccessStatus" class="visually-hidden" role="status" aria-live="polite"></div>
       </main>
+    </div>
+  </div>
+  <div id="jobsLogPanel" class="offcanvas offcanvas-end cm-job-log" tabindex="-1" aria-labelledby="jobsLogTitle">
+    <div class="offcanvas-header border-bottom">
+      <h2 id="jobsLogTitle" class="offcanvas-title h6 text-break">任务日志</h2>
+      <button id="closeJobsLog" type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" data-bs-dismiss="offcanvas">关闭日志</button>
+    </div>
+    <div class="offcanvas-body">
+      <div id="jobsLogStatus" class="visually-hidden" role="status"></div>
+      <pre id="jobsLogOutput" tabindex="0" aria-labelledby="jobsLogTitle"></pre>
     </div>
   </div>
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
@@ -1804,8 +1807,9 @@ cm local-agent start</pre>
     }
 
     function showAuth() {
-      $("jobsLogPanel").classList.add("hidden");
-      $("jobsLogTitle").textContent = "";
+      bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
+      $("jobsLogTitle").textContent = "任务日志";
+      $("jobsLogStatus").textContent = "";
       $("jobsLogOutput").textContent = "";
       $("jobsStatus").classList.add("hidden");
       $("jobsStatus").textContent = "";
@@ -1875,6 +1879,9 @@ cm local-agent start</pre>
       }
       if (state.view === "syncView" && viewID !== "syncView") {
         clearSyncProfileState(state.selected);
+      }
+      if (state.view === "jobsView" && viewID !== "jobsView") {
+        bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
       }
       state.view = viewID;
       const workbenchView = ["operationsView", "syncView", "terminalView"].includes(viewID);
@@ -5472,11 +5479,11 @@ cm local-agent start</pre>
           "<td data-label=\"Profile\">" + escapeHTML(job.profile || "-") + "</td>" +
           "<td data-label=\"状态\">" + jobBadge(job) + "</td>" +
           "<td data-label=\"开始时间\">" + escapeHTML(formatTime(job.started_at)) + "</td>" +
-          "<td data-label=\"操作\"><button class=\"btn btn-sm btn-outline-secondary\" data-job-log=\"" + escapeAttr(job.id || "") + "\">查看</button></td>" +
+          "<td data-label=\"操作\"><button class=\"btn btn-sm btn-outline-secondary\" data-bs-toggle=\"offcanvas\" data-bs-target=\"#jobsLogPanel\" aria-controls=\"jobsLogPanel\" data-job-log=\"" + escapeAttr(job.id || "") + "\">查看</button></td>" +
         "</tr>"
       ).join("") : "<tr><td colspan=\"5\" class=\"muted\">暂无后台任务</td></tr>";
       document.querySelectorAll("[data-job-log]").forEach((button) => {
-        button.addEventListener("click", () => loadJobLog(button.getAttribute("data-job-log"), true));
+        button.addEventListener("click", () => loadJobsDrawerLog(button.getAttribute("data-job-log")));
       });
       if (jobPollingNeeded()) {
         scheduleJobRefresh();
@@ -5503,31 +5510,41 @@ cm local-agent start</pre>
       }, 10000);
     }
 
-    async function loadJobLog(id, inJobsView = false) {
-      if (!id) return;
-      const writeLog = inJobsView
-        ? (text) => { $("jobsLogOutput").textContent = text; }
-        : setOutput;
-      if (inJobsView) {
-        $("jobsLogTitle").textContent = id;
-        writeLog("正在读取任务日志…");
-        $("jobsLogPanel").classList.remove("hidden");
+    let jobsLogRequest = 0;
+    async function loadJobsDrawerLog(id) {
+      const request = ++jobsLogRequest;
+      const output = $("jobsLogOutput");
+      const status = $("jobsLogStatus");
+      $("jobsLogTitle").textContent = id;
+      output.textContent = "正在读取任务日志…";
+      status.textContent = output.textContent;
+      output.scrollTop = 0;
+      try {
+        const body = await api("/api/job/log?id=" + encodeURIComponent(id));
+        if (request !== jobsLogRequest) return;
+        output.textContent = body.output || "暂无日志";
+        status.textContent = body.output ? "任务日志已加载" : output.textContent;
+      } catch (err) {
+        if (request !== jobsLogRequest) return;
+        output.textContent = sanitizedOperationMessage(err);
+        status.textContent = "任务日志读取失败";
       }
+    }
+
+    async function loadJobLog(id) {
+      if (!id) return;
       setBusy(true, "正在读取任务日志...");
       setStatus("读取任务日志...");
       try {
         const body = await api("/api/job/log?id=" + encodeURIComponent(id));
-        writeLog(body.output || (inJobsView ? "暂无日志" : ""));
+        setOutput(body.output || "");
         setStatus("任务日志已加载");
       } catch (err) {
-        writeLog(String(err.message || err));
+        setOutput(String(err.message || err));
         setStatus("任务日志读取失败");
       } finally {
         setBusy(false);
         renderSelected();
-        if (inJobsView && state.view === "jobsView" && !$("jobsLogPanel").classList.contains("hidden")) {
-          $("jobsLogOutput").focus();
-        }
       }
     }
 
@@ -5715,9 +5732,8 @@ cm local-agent start</pre>
         $("jobsStatus").textContent = "任务刷新失败：" + sanitizedOperationMessage(err);
       }
     });
-    $("closeJobsLog").addEventListener("click", () => {
-      $("jobsLogPanel").classList.add("hidden");
-      $("refreshJobs").focus();
+    $("jobsLogPanel").addEventListener("hide.bs.offcanvas", () => {
+      jobsLogRequest++;
     });
     $("search").addEventListener("input", renderProfiles);
     $("statusFilter").addEventListener("change", renderProfiles);
