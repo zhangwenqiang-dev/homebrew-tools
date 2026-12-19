@@ -48,6 +48,12 @@ func (s MySQLMemberStore) readMacCatalog(ctx context.Context, source macCatalogS
 
 func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreateAttempt) []AWSCreateAttempt {
 	ranked := make([]AWSCreateAttempt, 0, len(candidates))
+	typeOrder := make(map[string]int)
+	for i, candidate := range candidates {
+		if _, exists := typeOrder[candidate.InstanceType]; !exists {
+			typeOrder[candidate.InstanceType] = i
+		}
+	}
 	for _, candidate := range candidates {
 		if candidate.Status != "candidate" {
 			continue
@@ -56,11 +62,15 @@ func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreat
 			if host.InstanceType != candidate.InstanceType || host.USDPerHour <= 0 || !slices.Contains(host.ZoneIDs, candidate.AvailabilityZoneID) {
 				continue
 			}
+			var candidateCreatedAt string
 			for _, image := range snapshot.Images {
 				if !host.supports(image) {
 					continue
 				}
-				if candidate.MacOSVersion == "" || compareMacImageVersions(image.Version, candidate.MacOSVersion) > 0 {
+				if candidate.MacOSVersion == "" || compareMacImageVersions(image.Version, candidate.MacOSVersion) > 0 ||
+					(compareMacImageVersions(image.Version, candidate.MacOSVersion) == 0 &&
+						(image.CreatedAt > candidateCreatedAt || image.CreatedAt == candidateCreatedAt && image.ID < candidate.AMI)) {
+					candidateCreatedAt = image.CreatedAt
 					candidate.AMI = image.ID
 					candidate.MacOSVersion = image.Version
 					candidate.USDPerHour = host.USDPerHour
@@ -79,16 +89,16 @@ func rankMacCatalogCandidates(snapshot macCatalogSnapshot, candidates []AWSCreat
 			}
 			return -1
 		}
-		if version := compareMacImageVersions(b.MacOSVersion, a.MacOSVersion); version != 0 {
-			return version
-		}
 		if a.USDPerHour < b.USDPerHour {
 			return -1
 		}
 		if a.USDPerHour > b.USDPerHour {
 			return 1
 		}
-		return 0
+		if version := compareMacImageVersions(b.MacOSVersion, a.MacOSVersion); version != 0 {
+			return version
+		}
+		return typeOrder[a.InstanceType] - typeOrder[b.InstanceType]
 	})
 	return ranked
 }
@@ -101,6 +111,21 @@ func macCatalogCandidateToken(plan MacPlan, candidate AWSCreateAttempt) string {
 		candidate.MacOSVersion, candidate.AMI, strconv.FormatFloat(candidate.USDPerHour, 'f', -1, 64),
 	}
 	digest := sha256.Sum256([]byte(strings.Join(fields, "\x00")))
+	return hex.EncodeToString(digest[:])
+}
+
+// The domain marker invalidates confirmations issued for the older single row.
+func macCatalogCandidatesToken(plan MacPlan, candidates []AWSCreateAttempt) string {
+	fields := []string{"cm-mac-catalog-list-v1", plan.ResourceName,
+		plan.ElasticIPOwnerTag.Key, plan.ElasticIPOwnerTag.Value}
+	for _, tag := range plan.Tags {
+		fields = append(fields, tag.Key, tag.Value)
+	}
+	for _, candidate := range candidates {
+		fields = append(fields, macCatalogCandidateToken(plan, candidate))
+	}
+	encoded, _ := json.Marshal(fields) // A slice of strings can always be encoded.
+	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:])
 }
 
@@ -135,7 +160,7 @@ func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan
 	if len(ranked) == 0 {
 		return nil, fmt.Errorf("no eligible Mac candidate with a compatible AMI and an hourly price: %s", FormatAWSCreateCandidates(candidates))
 	}
-	ranked[0].CatalogToken = macCatalogCandidateToken(plan, ranked[0])
+	ranked[0].CatalogToken = macCatalogCandidatesToken(plan, ranked)
 	return ranked, nil
 }
 

@@ -616,6 +616,47 @@ MCP safety behavior:
 - Any AWS mutation requires `confirm: true`.
 - Results should include host ID, instance ID, EIP association ID, selected subnet, selected instance type, and next suggested command.
 
+## 2026-12-18 修复计划：恢复一键开启的多候选回退
+
+### 回归证据
+
+- staging2 在 12 月 18 日升级前运行 11 月 25 日安装的 0.1.154。12 月 14 日同一个开启任务在一个可用区依次尝试了六款 ARM，均因主机容量不足失败，随后成功开启 x86。
+- 12 月 18 日启用目录选型（764e91e）和 EIP 占用锁（05d3d83）后，预览仍列出多个候选，但执行只接受首选候选的令牌，并将列表截断为首行。持锁分支遇到 AllocateHosts 错误也会结束任务。staging2 v0.1.158 的该次回归已复现。
+- 当天用一次性配置和独立后台任务验证了期望顺序。16 个已批准的 ARM 组合均因容量不足失败，第 17 项 x86 在 usw2-az1 开启并就绪。批量测试没有部署回退代码。
+
+### 目标行为
+
+一次确认授权一份有序候选清单，最多分配一台主机。Web、CLI 和 MCP 共用同一计划及执行规则。
+
+1. 按 AWS 账号、AWS Profile 和 Region 使用数据库镜像目录。每个候选先确定最高兼容 macOS 和对应 AMI。同版本镜像以创建时间和 AMI ID 稳定决胜。沿用目录定时刷新。
+2. ARM 优先，按 Dedicated Host 目录小时价从低到高。相同价格优先较高 macOS，再按 Profile 机型优先级；同一机型按配置顺序遍历允许的可用区后才换机型。ARM 候选耗尽后，只有 Profile 显式允许 Intel 回退时才尝试 x86。
+3. 仅使用 Profile 或本次预览明确授权的可用区与子网。校验子网所在可用区、同安全组 VPC，以及固定 EIP 所需的公网路由。保持固定 EIP、Region、安全组和密钥配置，预览时展示排除原因。
+4. 只有 AWS 明确拒绝分配并返回已识别的容量不足错误、没有 Host ID、分配意图已成功清除，且持锁复核无活动主机或实例，才尝试下一行。超时、模糊 5xx、权限、配额、锁及持久化错误停止。
+5. 有 Host ID 后停止候选回退。后续启动、EIP 关联或就绪失败时，保留并排查该主机。已有可用主机先复用。开启流程不终止实例，也不释放 Host 或 EIP。负责人和 aws.creator 沿用现有校验与记录。
+
+### 阶段一：确认完整候选计划
+
+涉及 `internal/connectmac/aws_mac_catalog_selection.go`、`internal/connectmac/aws_create.go`、`internal/connectmac/aws_format.go`、`internal/connectmac/app_aws.go`、`internal/connectmac/mcp_aws.go`、`internal/connectmac/app_web.go` 和 `web/index.html`。
+
+- [ ] 复用 AWSCreateAttempt 和已有目录令牌传参，为有序清单生成带版本的令牌。绑定主体、负责人、creator、AWS 账号/Region、固定 EIP、机型、可用区、子网、AMI、macOS、小时价和安全相关配置。确认界面列出范围和顺序，并提示本次最多分配一台。单机型、单区预览仍可作为范围更小的计划。
+- [ ] 确认时重算完整计划并核验令牌。若价格、AMI、候选范围或顺序变化，要求重新预览。旧版首行令牌仅可重新预览，不能变成整批授权。价格参与令牌计算，但 Web 预览、API、事件和任务日志继续按现有费用权限过滤。
+- [ ] 补排序与令牌回归测试。断言 ARM 优先、低价优先、同机型跨区相邻、同价稳定排序；变更价格、子网、AMI、顺序或使用旧令牌时，AWS 写调用为零。
+
+### 阶段二：在 EIP 锁内执行安全回退
+
+涉及 `internal/connectmac/aws_create.go`、`internal/connectmac/aws_eip_occupancy.go`、`internal/connectmac/aws_service_test.go` 和 `internal/connectmac/aws_eip_occupancy_test.go`。
+
+- [ ] 拿到账号、Region、EIP 的锁后复核资源状态。通过完整计划校验后移除首行截断，逐项执行已批准候选。将分配结果分成「明确容量拒绝且意图清理成功」「结果不明」「已取得 Host ID」，由第一种显式触发回退。继续使用持久化的分配意图、幂等令牌与现有结果核对逻辑；其他结果保留现场并停止。
+- [ ] 每行开始前核查 AMI、可用区与子网仍匹配。成功分配即写占用与费用记录，后续只在同一台主机上启动并等待就绪。记录每次尝试的阶段、候选和 AWS 错误，最终机型、AMI、macOS 和小时价以实际分配及就绪记录为准。
+- [ ] 用 fake AWS 和 EIP guard 测试：首个 AZ 容量不足后同机型换 AZ；ARM 耗尽才用 x86；模糊错误或写锁状态失败后不发第二次分配；拿到 Host ID 后 EC2 失败不追加主机；并发打开同一 EIP 只分配一台。开启测试断言终止和释放调用均为零。
+- [ ] 实施时同步 Web、CLI、MCP 的帮助文案和仓库开启规则，明确「已确认计划内的明确容量拒绝」与「整个开启作业失败」的区别。
+
+### 阶段三：测试、分阶段提交和部署
+
+- [ ] 本地运行 `go test ./internal/connectmac -run 'TestMacCatalog|TestAWSServiceCreate|TestAWSEIP|TestWebAWSPreview|TestMacCosts|TestHideMacPrices'`，并运行相关 CLI、MCP 和 Web 作业测试。分阶段提交「确认完整候选计划」和「在 EIP 锁内安全回退」。
+- [ ] staging2 部署后先做只读验证。核对候选顺序、同 VPC 子网及价格权限，使用现有已就绪 Profile 验证复用路径。当前已就绪的 supportgroup-usw2 不用于再做新建测试。
+- [ ] 真实 AWS 验证使用明确指定且无活跃主机的测试 Profile。先展示完整计划并获批准，再核对作业最多创建一台主机、固定 EIP 一致，日志列出实际可用区、机型、AMI、macOS、小时价和就绪状态。释放另走预览和确认。
+
 ## Open Questions
 
 1. Should `cm aws create` write the newly created public host into the profile automatically, or only print it for manual update?
