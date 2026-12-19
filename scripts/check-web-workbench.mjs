@@ -560,6 +560,11 @@ for (const action of ["release", "connect", "vnc", "transfer", "extend"]) {
 }
 assert.equal(actionModel({ effectiveState: "stopped", canOperate: false }).actions.open.enabled, false);
 
+const operatorReady = actionModel({ effectiveState: "ready", canAdmin: false });
+assert.equal(operatorReady.actions.release.visible, false);
+assert.equal(operatorReady.actions.release.enabled, false);
+assert.equal(actionModel({ effectiveState: "ready" }).actions.release.enabled, true);
+
 const cannotAdmin = actionModel({ effectiveState: "stopped", canAdmin: false });
 assert.equal(cannotAdmin.actions.cleanup.visible, false);
 assert.equal(cannotAdmin.actions.cleanup.enabled, false);

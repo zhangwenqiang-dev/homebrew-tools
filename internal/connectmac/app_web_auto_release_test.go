@@ -2498,3 +2498,24 @@ func mustReleaseReminder(t *testing.T, app App, profile string) ReleaseReminder 
 	}
 	return reminder
 }
+
+func TestWebManualReleaseRequiresAdministrator(t *testing.T) {
+	app, handler, admin, operator := newWebTransferTestApp(t)
+	for _, payload := range []string{`{"profile":"shared"}`, `{"profile":"shared","confirm":true,"background":true}`} {
+		rec := serveWebTransfer(t, &app, handler, operator, http.MethodPost, "/api/aws/destroy", payload)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("operator status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+	}
+	rec := serveWebTransfer(t, &app, handler, admin, http.MethodPost, "/api/aws/destroy", "{}")
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "profile is required") {
+		t.Fatalf("admin status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	app.RemoteUserAPI = true
+	rec = httptest.NewRecorder()
+	app.newWebHandler("").ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/aws/destroy", strings.NewReader(`{"profile":"shared"}`)))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("unauthenticated local agent status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}

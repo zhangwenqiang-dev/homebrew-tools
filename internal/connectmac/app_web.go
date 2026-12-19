@@ -758,7 +758,7 @@ func (a App) newWebHandler(configPath string) http.Handler {
 	mux.HandleFunc("/api/debug/status-config", a.requireWebRole(a.webDebugStatusConfigHandler(configPath), "admin"))
 	mux.HandleFunc("/api/aws/status", a.requireWebRole(a.webAWSStatusHandler(configPath), "viewer", "operator", "admin"))
 	mux.HandleFunc("/api/aws/open", a.requireWebRole(a.webAWSActionHandler(configPath, "open"), "operator", "admin"))
-	mux.HandleFunc("/api/aws/destroy", a.requireWebRole(a.webAWSActionHandler(configPath, "destroy"), "operator", "admin"))
+	mux.HandleFunc("/api/aws/destroy", a.requireWebRole(a.webAWSActionHandler(configPath, "destroy"), "admin"))
 	mux.HandleFunc("/api/tunnel/start", a.requireWebRole(a.webTunnelStartHandler(configPath), "operator", "admin"))
 	mux.HandleFunc("/api/terminal/check", a.requireWebRole(a.webTerminalCheckHandler(configPath), "operator", "admin"))
 	mux.HandleFunc("/api/terminal/ws", a.requireWebRole(a.webTerminalWSHandler(configPath), "operator", "admin"))
@@ -2250,6 +2250,13 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 		if r.Method != http.MethodPost {
 			writeWebError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
+		}
+		if command == "destroy" && a.RemoteUserAPI {
+			// Local agent mode bypasses the normal role middleware.
+			if _, ok := a.requireWebRoleValue(r, "admin"); !ok {
+				writeWebError(w, http.StatusForbidden, "手动释放需要 CM 服务端管理员权限")
+				return
+			}
 		}
 		var req struct {
 			Profile     string `json:"profile"`

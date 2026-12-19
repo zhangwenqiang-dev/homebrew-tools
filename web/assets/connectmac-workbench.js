@@ -246,7 +246,11 @@
     const actions = {
       refresh: action(true, !busy, busy ? operateReason : ""),
       open: action(true, state === "stopped" && operateAllowed, !operateAllowed ? operateReason : (releasing ? releaseReason : "Mac 当前不可打开")),
-      release: action(true, (ready || options.canContinueRelease === true) && operateAllowed, !operateAllowed ? operateReason : (releasing ? releaseReason : notReadyReason)),
+      release: action(
+        canAdmin,
+        canAdmin && (ready || options.canContinueRelease === true) && operateAllowed,
+        !canAdmin ? "需要管理员权限" : (!operateAllowed ? operateReason : (releasing ? releaseReason : notReadyReason)),
+      ),
       connect: action(!mobile, localEnabled, localReason),
       vnc: action(!mobile, localEnabled, localReason),
       transfer: action(!mobile, localEnabled, localReason),

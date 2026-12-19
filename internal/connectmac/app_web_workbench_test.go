@@ -33,7 +33,7 @@ func TestWebWorkbenchStructure(t *testing.T) {
 
 	for _, want := range []string{
 		`href="assets/connectmac-workbench.css?v=`,
-		`src="assets/connectmac-workbench.js?v=2"`,
+		`src="assets/connectmac-workbench.js?v=3"`,
 		`id="workbenchRecommendation"`,
 		`id="workbenchActionReason"`,
 		`id="workbenchTaskPanel"`,
@@ -238,7 +238,7 @@ func TestWebWorkbenchStructure(t *testing.T) {
 	bootstrapCSS := strings.Index(html, `href="/vendor/bootstrap/bootstrap.min.css"`)
 	workbenchCSS := strings.Index(html, `href="assets/connectmac-workbench.css?v=`)
 	bootstrapJS := strings.Index(html, `src="/vendor/bootstrap/bootstrap.bundle.min.js"`)
-	workbenchJS := strings.Index(html, `src="assets/connectmac-workbench.js?v=2"`)
+	workbenchJS := strings.Index(html, `src="assets/connectmac-workbench.js?v=3"`)
 	inlineAppJS := strings.Index(html, "<script>\n    const state =")
 	if bootstrapCSS < 0 || workbenchCSS < bootstrapCSS {
 		t.Error("workbench stylesheet must load after Bootstrap")

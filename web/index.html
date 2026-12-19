@@ -893,7 +893,7 @@ cm local-agent start</pre>
                   <span id="extendReminderBtnReason" class="visually-hidden"></span>
                   <button id="cleanupRecordsBtn" class="admin-only btn btn-sm btn-outline-secondary">清理记录</button>
                   <span id="cleanupRecordsBtnReason" class="visually-hidden"></span>
-                  <button id="releaseMacBtn" class="danger btn btn-sm btn-outline-danger">释放</button>
+                  <button id="releaseMacBtn" class="danger btn btn-sm btn-outline-danger hidden">释放</button>
                   <span id="releaseMacBtnReason" class="visually-hidden"></span>
                 </div>
               </div>
@@ -1210,7 +1210,7 @@ cm local-agent start</pre>
     </div>
   </div>
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
-  <script src="assets/connectmac-workbench.js?v=2"></script>
+  <script src="assets/connectmac-workbench.js?v=3"></script>
   <script>
     const state = { profiles: [], members: [], managedProfiles: [], reminders: {}, profileOwners: {}, confirmOpenOwners: {}, statuses: {}, jobs: [], selected: "", selectedMemberProfileEmail: "", selectedMemberPasswordEmail: "", editingMemberEmail: "", editingManagedProfile: null, selectedTokenEmail: "", selectedTokenSelf: false, view: "profilesView", userViewMode: "personal", statusRefreshRequests: new Map(), terminalConnectedProfiles: new Set(), busy: false, autoReleaseSubmitting: false, pendingAutoRelease: null, auth: null, challenge: null, accountChallenge: null, settings: {}, clientConfig: { user_api: "" }, localAgent: { secureURL: "https://127.0.0.1:18765", legacyURL: "http://127.0.0.1:18765", url: "", online: false, errorReason: "" }, localAgentMonitor: null, pendingAWS: null, eventItems: [], eventCursor: "", eventProfile: "", eventIncludeSystem: false, syncHistory: [], syncHistoryGenerations: {}, transferMilestones: {}, transferMissingConfirmations: {}, pendingTerminalSyncs: {}, terminalSyncGeneration: 0, terminalSyncRequests: new Set(), syncJobs: {}, syncLoadedJobs: {}, syncJobsLoading: {}, syncJobsGenerations: {}, syncJobsRequests: {}, syncViewGeneration: 0, syncPollTimers: {}, syncPollRequests: {}, syncPollUnavailable: {}, picker: { target: "", path: "", parent: "", entries: [] }, terminal: { socket: null, profile: "", manualClose: false, returnOnClose: false, connectionGeneration: 0, buffer: "", xterm: null, xtermReady: false, xtermMissingWarned: false } };
     const dialogTriggers = new WeakMap();
@@ -3296,6 +3296,7 @@ cm local-agent start</pre>
     }
 
     async function runAWS(command, confirm = false) {
+      if (command === "destroy" && !isAdmin()) return false;
       const p = selectedProfile();
       if (!p) return false;
       const activeTask = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p.name);
@@ -3358,6 +3359,7 @@ cm local-agent start</pre>
     }
 
     async function previewAWS(command) {
+      if (command === "destroy" && !isAdmin()) return;
       const p = selectedProfile();
       if (!p) return;
       const activeTask = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p.name);
