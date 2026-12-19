@@ -2007,7 +2007,7 @@ cm local-agent start</pre>
       if (state.view === "syncView" && viewID !== "syncView") {
         clearSyncProfileState(state.selected);
       }
-      if (state.view === "jobsView" && viewID !== "jobsView") {
+      if (["jobsView", "syncView"].includes(state.view) && viewID !== state.view) {
         bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
       }
       if (state.view === "profilesAdminView" && viewID !== "profilesAdminView") closeProfileMembersPopover();
@@ -3978,6 +3978,29 @@ cm local-agent start</pre>
       $("syncHistory").innerHTML = "<div class=\"muted\">" + escapeHTML(message || "") + "</div>";
     }
 
+    function transferFailureStepLabel(step) {
+      return {
+        agent: "连接本机代理", record: "建立传输记录", intent: "登记操作",
+        host_key: "核对 SSH 主机指纹", preflight: "传输前检查",
+        local_path: "检查本机路径", remote_path: "检查远端路径", ssh: "检查 SSH 连接",
+        start: "启动传输", preparing: "准备传输", transferring: "传输数据", finalizing: "完成校验"
+      }[step] || "";
+    }
+
+    function transferErrorSummary(error, step, requestID) {
+      const label = transferFailureStepLabel(step);
+      return [
+        label && "失败步骤：" + label,
+        requestID && "Request ID: " + requestID,
+        error && sanitizedOperationMessage(error)
+      ].filter(Boolean).join("\n").slice(0, 8000);
+    }
+
+    function canRetryTransferRecord(item) {
+      return !!item && item.profile_name === state.selected && ["push", "pull"].includes(item.direction) &&
+        ["failed", "interrupted"].includes(item.status);
+    }
+
     function renderSyncHistory() {
       const items = state.syncHistory || [];
       $("syncHistory").innerHTML = items.length ? items.map((item) => {
@@ -3992,12 +4015,21 @@ cm local-agent start</pre>
           "<div><strong>路径：</strong><code>" + escapeHTML(from || "-") + " -> " + escapeHTML(to || "-") + "</code></div>" +
           "<div><strong>状态：</strong>" + escapeHTML(transferPhaseLabel(item.direction, item.phase, item.status)) + " <strong>进度：</strong>" + escapeHTML(String(item.percent || 0)) + "%</div>" +
           "<div class=\"muted\"><strong>开始：</strong>" + escapeHTML(formatTime(started || item.created_at)) + " <strong>结束：</strong>" + escapeHTML(finished ? formatTime(finished) : "-") + " <strong>耗时：</strong>" + escapeHTML(elapsed) + "</div>" +
-          (item.error_summary ? "<div class=\"danger\"><strong>错误：</strong>" + escapeHTML(item.error_summary) + "</div>" : "") +
-          "<div class=\"sync-history-actions\"><button class=\"btn btn-sm btn-outline-secondary\" data-sync-use=\"" + escapeAttr(item.id) + "\">使用</button><button class=\"btn btn-sm btn-outline-danger\" data-sync-delete=\"" + escapeAttr(item.id) + "\">删除</button></div>" +
+          (item.error_summary ? "<div class=\"danger\"><strong>错误：</strong>" + escapeHTML(item.error_summary).replace(/\n/g, "<br>") + "</div>" : "") +
+          "<div class=\"sync-history-actions\"><button class=\"btn btn-sm btn-outline-secondary\" data-sync-use=\"" + escapeAttr(item.id) + "\">使用</button>" +
+          (canRetryTransferRecord(item) ? "<button class=\"btn btn-sm btn-outline-primary\" data-sync-retry=\"" + escapeAttr(item.id) + "\">继续传输</button>" : "") +
+          (item.local_job_id || item.error_summary ? "<button class=\"btn btn-sm btn-outline-secondary\" data-sync-log=\"" + escapeAttr(item.id) + "\">查看日志</button>" : "") +
+          "<button class=\"btn btn-sm btn-outline-danger\" data-sync-delete=\"" + escapeAttr(item.id) + "\">删除</button></div>" +
         "</div>";
       }).join("") : "<div class=\"muted\">还没有传输记录。</div>";
       document.querySelectorAll("[data-sync-use]").forEach((button) => {
         button.addEventListener("click", () => useSyncHistory(button.getAttribute("data-sync-use")));
+      });
+      document.querySelectorAll("[data-sync-retry]").forEach((button) => {
+        button.addEventListener("click", () => retrySyncHistory(button.dataset.syncRetry));
+      });
+      document.querySelectorAll("[data-sync-log]").forEach((button) => {
+        button.addEventListener("click", () => showSyncHistoryLog(button.dataset.syncLog, button));
       });
       document.querySelectorAll("[data-sync-delete]").forEach((button) => {
         button.addEventListener("click", () => deleteSyncHistory(button.getAttribute("data-sync-delete")));
@@ -4071,7 +4103,7 @@ cm local-agent start</pre>
         status: job.status || "running",
         phase,
         percent: persistedPercent,
-        error_summary: String(job.error || "").trim(),
+        error_summary: job.failure_step ? transferErrorSummary(job.error, job.failure_step) : String(job.error || "").trim(),
         elapsed_ms: started ? Math.max(0, (finished || Date.now()) - started) : 0
       };
       const result = await api("/api/transfer-record/update", {
@@ -4302,14 +4334,14 @@ cm local-agent start</pre>
       retryPendingTerminalSync(key);
     }
 
-    async function failTransferRecord(transferID, err) {
+    async function failTransferRecord(transferID, err, step, requestID) {
       if (!transferID) return;
       await updateTransferRecord(transferID, {
         id: "",
         status: "failed",
         phase: "failed",
         percent: 0,
-        error: String(err?.message || err || "本机传输启动失败")
+        error: transferErrorSummary(err || "本机传输启动失败", err?.transferStep || step, requestID)
       }, true);
     }
 
@@ -4429,6 +4461,53 @@ cm local-agent start</pre>
         $("syncPullLocalPath").value = item.local_path || "";
       }
       setStatus("已填充同步记录");
+    }
+
+    function retrySyncHistory(id) {
+      const item = state.syncHistory.find((entry) => entry.id === id);
+      if (!canRetryTransferRecord(item) || state.busy || state.view !== "syncView") return;
+      if (state.syncJobsLoading[item.profile_name] ||
+          syncJobBusy(syncJob(item.profile_name, item.direction), item.profile_name, item.direction)) {
+        setStatus("同方向已有传输任务，请先确认其状态");
+        return;
+      }
+      useSyncHistory(id);
+      return runSync(item.direction);
+    }
+
+    async function showSyncHistoryLog(id, trigger) {
+      const item = state.syncHistory.find((entry) => entry.id === id);
+      if (!item || item.profile_name !== state.selected || state.view !== "syncView") return;
+      const request = ++jobsLogRequest;
+      const output = $("jobsLogOutput");
+      const status = $("jobsLogStatus");
+      $("jobsLogTitle").textContent = "传输日志 · " + syncDirectionLabel(item.direction);
+      const lines = ["传输记录 ID: " + item.id];
+      if (item.local_job_id) lines.push("本机任务 ID: " + item.local_job_id);
+      if (item.error_summary) lines.push("", item.error_summary);
+      output.textContent = lines.join("\n");
+      output.scrollTop = 0;
+      status.textContent = item.local_job_id ? "正在读取本机日志…" : "已显示传输记录摘要";
+      bootstrap.Offcanvas.getOrCreateInstance($("jobsLogPanel")).show(trigger);
+      if (!item.local_job_id) return;
+      try {
+        const response = await localAgentAPI("/sync/job?id=" + encodeURIComponent(item.local_job_id), { method: "GET" });
+        if (request !== jobsLogRequest || state.view !== "syncView" || state.selected !== item.profile_name) return;
+        const job = response.data?.job;
+        if (job?.id !== item.local_job_id || job.transfer_id !== item.id ||
+            job.profile !== item.profile_name || job.direction !== item.direction) {
+          throw new Error("本机任务与传输记录不匹配");
+        }
+        const detail = syncJobOutput(job);
+        if (detail) lines.push("", sanitizedOperationMessage(detail));
+        output.textContent = lines.join("\n");
+        status.textContent = detail ? "本机日志已加载" : "暂无额外本机输出";
+      } catch (err) {
+        if (request !== jobsLogRequest || state.view !== "syncView" || state.selected !== item.profile_name) return;
+        lines.push("", "本机日志不可用，以上为服务端记录摘要。");
+        output.textContent = lines.join("\n");
+        status.textContent = "本机日志不可用";
+      }
     }
 
     function syncJobKey(profile, direction) {
@@ -4822,7 +4901,7 @@ cm local-agent start</pre>
 
     async function runSync(direction) {
       const p = selectedProfile();
-      if (!p) return;
+      if (!p || state.busy) return;
       if (!profileReady(p.name)) {
         setStatus("Mac 未 ready，不能传输。");
         return;
@@ -4842,10 +4921,13 @@ cm local-agent start</pre>
       setStatus("正在启动" + label + "...");
       let record = null;
       let job = null;
+      let step = "agent";
+      let requestID = "";
       try {
         if (!state.localAgent.online) {
           throw new Error("本机代理未启动，请先运行 cm local-agent");
         }
+        step = "record";
         const created = await api("/api/transfer-record/start", {
           method: "POST",
           body: JSON.stringify({ profile: p.name, direction, local_path: payload.local_path, remote_path: payload.remote_path })
@@ -4855,16 +4937,20 @@ cm local-agent start</pre>
         state.syncHistory.unshift(record);
         renderSyncHistory();
         payload.transfer_id = record.id;
+        step = "intent";
         const intent = await recordLocalIntent(p.name, "transfer");
-        const requestID = String(intent?.data?.request_id || "");
+        requestID = String(intent?.data?.request_id || "");
         if (!requestID) throw new Error("服务端未返回本机操作请求标识");
+        step = "host_key";
         await ensureLocalHostKey(p.name, requestID);
+        step = "preflight";
         setStatus("正在检查传输路径和 SSH 连接...");
         await localAgentAPI("/sync/check", {
           method: "POST",
           body: JSON.stringify(localAgentPayload(p.name, { ...payload, direction })),
           requestID
         });
+        step = "start";
         const body = await localAgentAPI("/sync/" + direction, {
           method: "POST",
           body: JSON.stringify(localAgentPayload(p.name, payload)),
@@ -4900,9 +4986,15 @@ cm local-agent start</pre>
         }
       } catch (err) {
         if (record?.id && !job) {
-          await failTransferRecord(record.id, err).catch(() => {});
+          // A lost start response is not proof that rsync did not start.
+          if (step === "start" && (typeof err?.status !== "number" || err.status >= 500)) {
+            showOperationError(label + "启动结果待确认", err);
+            void loadSyncJobs(p.name);
+            return;
+          }
+          await failTransferRecord(record.id, err, step, requestID).catch(() => {});
         }
-        showOperationError(label + "启动失败", err);
+        showOperationError(label + "失败 · " + transferFailureStepLabel(err?.transferStep || step), err);
       } finally {
         if (state.busy) setBusy(false);
         renderProfiles();

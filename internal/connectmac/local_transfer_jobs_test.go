@@ -747,7 +747,7 @@ func TestLocalTransferJobManagerFinalizingAndFailurePhases(t *testing.T) {
 			t.Fatal(err)
 		}
 		finished := waitForLocalTransferJob(t, manager, job.ID)
-		if finished.Phase != TransferPhaseFailed || finished.Percent != 48 {
+		if finished.Phase != TransferPhaseFailed || finished.FailureStep != TransferPhaseTransferring || finished.Percent != 48 {
 			t.Fatalf("failed job = %+v", finished)
 		}
 	})

@@ -53,6 +53,7 @@ type LocalTransferJob struct {
 	Direction          string     `json:"direction"`
 	Status             string     `json:"status"`
 	Phase              string     `json:"phase"`
+	FailureStep        string     `json:"failure_step,omitempty"`
 	Percent            int        `json:"percent"`
 	BytesTransferred   int64      `json:"bytes_transferred,omitempty"`
 	BytesTotal         int64      `json:"bytes_total,omitempty"`
@@ -260,6 +261,9 @@ func (m *LocalTransferJobManager) run(id string, run func(func(string)) error) {
 	finished := m.now()
 	terminal := *job
 	terminal.FinishedAt = &finished
+	if err != nil {
+		terminal.FailureStep = job.Phase
+	}
 	switch {
 	case err == nil:
 		terminal.Status = LocalTransferSucceeded
@@ -291,6 +295,7 @@ func (m *LocalTransferJobManager) run(id string, run func(func(string)) error) {
 	if ok {
 		job.Status = terminal.Status
 		job.Phase = terminal.Phase
+		job.FailureStep = terminal.FailureStep
 		job.Percent = terminal.Percent
 		job.BytesTransferred = terminal.BytesTransferred
 		job.BytesTotal = terminal.BytesTotal

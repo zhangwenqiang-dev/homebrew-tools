@@ -517,6 +517,8 @@ const state = {
 };
 let persistResult = false;
 let checkFails = false;
+let startResponseLost = false;
+let reloads = 0;
 let starts = 0;
 let failures = 0;
 let persistCalls = 0;
@@ -545,6 +547,7 @@ async function localAgentAPI(path) {
   }
   assert.equal(path, "/sync/pull");
   starts += 1;
+  if (startResponseLost) throw new TypeError("network error");
   return {data:{job:{
     id:"job-1", transfer_id:"transfer-1", profile:"shared", direction:"pull",
     status:"failed", phase:"failed", percent:48, error:"exit status 23"
@@ -556,7 +559,8 @@ function scheduleSyncPoll() {}
 function transferTerminal(status) { return ["succeeded","failed","interrupted","unconfirmed"].includes(status); }
 async function persistTerminalTransfer() { persistCalls += 1; return persistResult; }
 async function updateTransferRecord() { throw new Error("running update should not be called"); }
-function loadSyncJobs() {}
+function loadSyncJobs() { reloads += 1; }
+function transferFailureStepLabel(step) { return step; }
 function renderProfiles() {}
 function renderSelected() {}
 function presentSyncJob() { presentations += 1; }
@@ -576,6 +580,11 @@ persistResult = true;
 await runSync("pull");
 assert.equal(persistCalls, 2);
 assert.equal(presentations, 1);
+startResponseLost = true;
+await runSync("pull");
+assert.equal(reloads, 1);
+assert.equal(failures, 1);
+assert.equal(state.busy, false);
 `
 	scriptPath := filepath.Join(t.TempDir(), "fast-transfer.mjs")
 	if err := os.WriteFile(scriptPath, []byte(script), 0o600); err != nil {
@@ -770,4 +779,73 @@ func (r failingTransferRepository) CreateTransferRecord(string, TransferRecord) 
 
 func (r failingTransferRepository) UpdateTransferRecord(string, string, string, func(TransferRecord) (TransferRecord, error)) (TransferRecord, error) {
 	return TransferRecord{}, r.updateErr
+}
+
+func TestWebTransferHistoryRetryAndLog(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is required for the mock transfer UI")
+	}
+	data, err := os.ReadFile(filepath.Join("..", "..", "web", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(data)
+	history := extractWebSource(t, html, "function transferFailureStepLabel(", "\n    function renderSyncHistory(")
+	actions := extractWebSource(t, html, "function retrySyncHistory(", "\n    function syncJobKey(")
+	script := `
+import assert from "node:assert/strict";
+const record = { id:"record-1", profile_name:"mac", local_job_id:"job-1", direction:"push",
+  status:"failed", local_path:"/tmp/src", remote_path:"~/Downloads", error_summary:"失败步骤：传输数据" };
+const state = { selected:"mac", view:"syncView", syncHistory:[record], syncJobsLoading:{}, busy:false };
+const elements = {};
+let jobsLogRequest = 0;
+let started = [];
+let filled = [];
+let mismatched = false;
+let opened = 0;
+let active = false;
+function $(id) { return elements[id] ||= {}; }
+function setStatus() {}
+function syncDirectionLabel() { return "上传"; }
+function syncJob() { return null; }
+function syncJobBusy() { return active; }
+function sanitizedOperationMessage(value) { return String(value); }
+function useSyncHistory(id) { filled.push([id,record.local_path,record.remote_path]); }
+async function runSync(direction) { started.push(direction); }
+const bootstrap = { Offcanvas: { getOrCreateInstance() { return { show() { opened++; } }; } } };
+async function localAgentAPI(path) {
+  assert.equal(path, "/sync/job?id=job-1");
+  return {data:{job:{id:"job-1",transfer_id:mismatched?"another":"record-1",profile:"mac",direction:"push",output:"mock rsync log"}}};
+}
+function syncJobOutput(job) { return job.output; }
+` + history + actions + `
+assert.match(transferErrorSummary("mock error","remote_path","request-1"), /检查远端路径.*request-1/s);
+await retrySyncHistory(record.id);
+assert.deepEqual(filled, [["record-1","/tmp/src","~/Downloads"]]);
+assert.deepEqual(started, ["push"]);
+active = true;
+await retrySyncHistory(record.id);
+active = false;
+record.status = "unconfirmed";
+await retrySyncHistory(record.id);
+assert.equal(started.length, 1);
+await showSyncHistoryLog(record.id, {});
+assert.equal(opened, 1);
+assert.match($("jobsLogOutput").textContent, /record-1.*传输数据.*mock rsync log/s);
+mismatched = true;
+await showSyncHistoryLog(record.id, {});
+assert.match($("jobsLogOutput").textContent, /本机日志不可用/);
+assert.doesNotMatch($("jobsLogOutput").textContent, /mock rsync log/);
+state.selected = "other";
+await showSyncHistoryLog(record.id, {});
+assert.equal(opened, 2);
+`
+	scriptPath := filepath.Join(t.TempDir(), "transfer-history.mjs")
+	if err := os.WriteFile(scriptPath, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := exec.Command(node, scriptPath).CombinedOutput(); err != nil {
+		t.Fatalf("mock transfer history: %v\n%s", err, output)
+	}
 }
