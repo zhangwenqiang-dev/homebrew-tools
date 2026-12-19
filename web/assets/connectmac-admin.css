@@ -362,6 +362,23 @@ body { background: var(--bg); }
   font-size: 12px;
 }
 
+.cm-profile-members-trigger {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.cm-profile-members-popover .popover-body {
+  max-height: min(18rem, 45vh);
+  overflow-y: auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 1100px) {
   .cm-admin-view .profile-admin-item {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;

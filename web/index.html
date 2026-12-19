@@ -1923,6 +1923,7 @@ cm local-agent start</pre>
     }
 
     function showAuth() {
+      closeProfileMembersPopover();
       awsCenterRequest = null;
       renderAWSProfiles([], false);
       closeDialog($("awsCenterEditor"), {restoreFocus: false});
@@ -2005,6 +2006,7 @@ cm local-agent start</pre>
       if (state.view === "jobsView" && viewID !== "jobsView") {
         bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
       }
+      if (state.view === "profilesAdminView" && viewID !== "profilesAdminView") closeProfileMembersPopover();
       if (state.view !== viewID && $("cmMain")) $("cmMain").scrollTop = 0;
       state.view = viewID;
       const workbenchView = ["operationsView", "syncView", "terminalView"].includes(viewID);
@@ -2699,7 +2701,40 @@ cm local-agent start</pre>
       applyRoleVisibility();
     }
 
+    let profileMembersTrigger;
+
+    function closeProfileMembersPopover() {
+      if (!profileMembersTrigger) return;
+      bootstrap.Popover.getInstance(profileMembersTrigger)?.dispose();
+      profileMembersTrigger.setAttribute("aria-expanded", "false");
+      profileMembersTrigger.removeAttribute("aria-describedby");
+      profileMembersTrigger = null;
+    }
+
+    function toggleProfileMembersPopover(trigger) {
+      const wasOpen = profileMembersTrigger === trigger;
+      closeProfileMembersPopover();
+      if (wasOpen || !isAdmin()) return;
+      const members = state.managedProfiles.find((profile) => profile.name === trigger.dataset.profileMembers)?.members || [];
+      const content = members.map(({name, email}) =>
+        name && email && name !== email ? name + " · " + email : name || email || "未命名成员").join("\n") ||
+        "暂无已分配成员。";
+      const popover = new bootstrap.Popover(trigger, {
+        trigger: "manual",
+        container: "body",
+        placement: "right",
+        animation: false,
+        customClass: "cm-profile-members-popover",
+        title: "已分配成员",
+        content,
+      });
+      profileMembersTrigger = trigger;
+      trigger.setAttribute("aria-expanded", "true");
+      popover.show();
+    }
+
     function renderManagedProfiles() {
+      closeProfileMembersPopover();
       if (!isAdmin()) return;
       const hasProfiles = state.managedProfiles.length > 0;
       $("managedProfileEmptyState").classList.toggle("hidden", hasProfiles);
@@ -2707,12 +2742,15 @@ cm local-agent start</pre>
       const rows = paginateList(state.managedProfiles, "managedProfilesPagination", renderManagedProfiles);
       $("managedProfiles").innerHTML = rows.map((profile) => {
         const grantedCount = (profile.members || []).length;
+        const membersLabel = "已分配成员：" + grantedCount;
+        const membersControl = '<button type="button" class="cm-profile-members-trigger link-primary" aria-expanded="false" data-profile-members="' +
+          escapeAttr(profile.name) + '">' + membersLabel + '</button>';
         const statusLabel = profile.enabled ? "正常" : "停用";
         const statusClass = profile.enabled ? "ready" : "stopped";
         const nextEnabled = !profile.enabled;
         return "<div class=\"profile-admin-item\">" +
           "<div class=\"profile-card-value\"><div class=\"name\">" + escapeHTML(profile.name) + " <span class=\"badge " + statusClass + "\">" + statusLabel + "</span></div><div class=\"muted\">" + escapeHTML(profile.apple_email || profile.description || "-") + "</div></div>" +
-          "<div class=\"profile-admin-meta profile-card-value\"><span>" + escapeHTML([profile.region, profile.aws_profile, profile.host].filter(Boolean).join(" · ") || "-") + "</span><span>已分配成员：" + grantedCount + "</span></div>" +
+          "<div class=\"profile-admin-meta profile-card-value\"><span>" + escapeHTML([profile.region, profile.aws_profile, profile.host].filter(Boolean).join(" · ") || "-") + "</span>" + membersControl + "</div>" +
           "<div class=\"row-actions d-flex flex-wrap gap-3\"><button class=\"btn btn-sm btn-outline-secondary\" data-profile-status=\"" + escapeAttr(profile.name) + "\" data-enabled=\"" + String(nextEnabled) + "\">" + (profile.enabled ? "停用" : "恢复正常") + "</button><button class=\"btn btn-sm btn-outline-secondary\" data-profile-edit=\"" + escapeAttr(profile.name) + "\">编辑</button><button class=\"danger btn btn-sm btn-outline-danger\" data-profile-delete=\"" + escapeAttr(profile.name) + "\">删除</button></div>" +
         "</div>";
       }).join("");
@@ -6213,6 +6251,24 @@ cm local-agent start</pre>
       $(id).addEventListener("keydown", (event) => {
         if (event.key === "Enter") saveMemberPassword();
       });
+    });
+    $("managedProfiles").addEventListener("click", (event) => {
+      const trigger = event.target.closest("[data-profile-members]");
+      if (trigger) toggleProfileMembersPopover(trigger);
+    });
+    document.addEventListener("click", (event) => {
+      if (!profileMembersTrigger) return;
+      const popover = document.getElementById(profileMembersTrigger.getAttribute("aria-describedby"));
+      if (!profileMembersTrigger.contains(event.target) && !popover?.contains(event.target)) {
+        closeProfileMembersPopover();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && profileMembersTrigger) {
+        const trigger = profileMembersTrigger;
+        closeProfileMembersPopover();
+        trigger.focus({preventScroll: true});
+      }
     });
     $("refreshManagedProfilesBtn").addEventListener("click", async () => {
       setBusy(true, "正在刷新 Profile...");
