@@ -463,7 +463,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=12">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=13">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -6252,6 +6252,15 @@ cm local-agent start</pre>
         if (event.key === "Enter") saveMemberPassword();
       });
     });
+    document.querySelector(".cm-admin-nav").addEventListener("wheel", (event) => {
+      if (event.ctrlKey || event.metaKey) return;
+      const menu = event.currentTarget;
+      const remaining = menu.scrollHeight - menu.clientHeight - menu.scrollTop;
+      // Stop trackpad momentum from escaping the menu into the browser viewport.
+      const canScroll = event.deltaY < 0 ? menu.scrollTop > 0 : event.deltaY > 0 && remaining > 1;
+      if (!canScroll) event.preventDefault();
+    }, { passive: false });
+
     $("managedProfiles").addEventListener("click", (event) => {
       const trigger = event.target.closest("[data-profile-members]");
       if (trigger) toggleProfileMembersPopover(trigger);

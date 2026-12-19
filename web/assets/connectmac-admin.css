@@ -19,6 +19,12 @@
 
 body { background: var(--bg); }
 
+html:has(#appShell:not(.hidden)),
+body:has(#appShell:not(.hidden)) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 #appShell {
   position: fixed;
   inset: 0;
@@ -96,6 +102,7 @@ body { background: var(--bg); }
   gap: 5px;
   align-self: stretch;
   overflow-y: auto;
+  overscroll-behavior: none;
   padding: 19px 12px;
   border-radius: 0;
   background: var(--cm-rail);
