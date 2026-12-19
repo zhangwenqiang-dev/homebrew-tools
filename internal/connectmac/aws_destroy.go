@@ -16,10 +16,12 @@ func (s AWSService) Destroy(ctx context.Context, profile Profile) (MacPlan, AWSD
 	if err != nil {
 		return MacPlan{}, AWSDestroyResult{}, err
 	}
+	s.progress("aws_release phase=lock_eip")
 	guard, err := s.acquireMacEIP(ctx, client, plan)
 	if err != nil {
 		return MacPlan{}, AWSDestroyResult{}, err
 	}
+	s.progress("aws_release phase=verify_resources")
 	var status AWSStatus
 	if guard == nil {
 		status, err = client.DescribeStatus(ctx, plan)
@@ -53,16 +55,19 @@ func (s AWSService) Destroy(ctx context.Context, profile Profile) (MacPlan, AWSD
 			return MacPlan{}, AWSDestroyResult{}, AWSSafetyError{Cause: fmt.Errorf("refuse to terminate instance %s because required safety tags do not match: %s", instance.InstanceID, managedTagsMismatch(instance.Tags, plan))}
 		}
 		if status.ElasticIP.AssociationID != "" && status.ElasticIP.InstanceID == instance.InstanceID {
+			s.progress("aws_release phase=disassociate_eip instance=%s", instance.InstanceID)
 			s.progress("Disassociating Elastic IP %s from instance %s", status.ElasticIP.AssociationID, instance.InstanceID)
 			if err := client.DisassociateElasticIP(ctx, status.ElasticIP.AssociationID); err != nil {
 				return MacPlan{}, result, err
 			}
 			result.DisassociatedElasticIP = true
 		}
+		s.progress("aws_release phase=terminate_instance instance=%s", instance.InstanceID)
 		s.progress("Terminating EC2 instance %s and waiting for AWS termination", instance.InstanceID)
 		if err := client.TerminateInstance(ctx, instance.InstanceID); err != nil {
 			return MacPlan{}, result, AWSDestroyPartialError{Result: result, Cause: err}
 		}
+		s.progress("aws_release phase=wait_instance_termination instance=%s", instance.InstanceID)
 		if err := s.waitInstanceTerminated(ctx, client, plan, instance.InstanceID); err != nil {
 			return MacPlan{}, result, AWSDestroyPartialError{Result: result, Cause: err}
 		}
@@ -154,6 +159,7 @@ func roundDuration(value time.Duration) time.Duration {
 }
 func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, host DedicatedHostStatus) (bool, string, error) {
 	startedAt := time.Now()
+	s.progress("aws_release phase=release_host host=%s", host.HostID)
 	s.progress("Attempting to release Dedicated Host %s", host.HostID)
 	err := client.ReleaseHost(ctx, host.HostID)
 	if err == nil {
@@ -176,6 +182,7 @@ func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, 
 	for time.Now().Before(deadline) {
 		elapsed := time.Since(startedAt)
 		retryInterval := hostReleaseRetryInterval(interval, elapsed)
+		s.progress("aws_release phase=wait_host_release host=%s", host.HostID)
 		s.progress("Dedicated Host cleanup is still in progress: host=%s state=%s elapsed=%s; retry release in %s", host.HostID, emptyStatus(host.State), roundDuration(elapsed), retryInterval)
 		timer := time.NewTimer(retryInterval)
 		select {

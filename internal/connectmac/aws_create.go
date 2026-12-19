@@ -98,6 +98,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 	if _, err := client.VerifyElasticIPOwner(ctx, plan); err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
 	}
+	s.progress("aws_open phase=lock_eip")
 	guard, err := s.acquireMacEIP(ctx, client, plan)
 	if err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
@@ -115,6 +116,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			return MacPlan{}, AWSCreateResult{}, fmt.Errorf("EIP %s cannot allocate another host: %s", plan.ElasticIPAllocationID, action.Detail)
 		}
 	}
+	s.progress("aws_open phase=verify_candidates")
 	var lastErr error
 	var attempts []AWSCreateAttempt
 	candidates, err := s.newMacCandidates(ctx, client, plan, profile.AWS)
@@ -170,6 +172,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			}
 			state, status, reconcileErr := reconcileMacEIP(ctx, client, plan, guard)
 			if reconcileErr == nil && state == (awsEIPOccupancy{}) && AWSOpenAction(status).Kind == "create" {
+				s.progress("aws_open phase=capacity_rejected zone=%s type=%s reason=%v", attempt.AvailabilityZoneID, attempt.InstanceType, err)
 				continue
 			}
 			if reconcileErr == nil {
@@ -178,6 +181,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			failure.Cause = errors.Join(err, reconcileErr)
 			return MacPlan{}, AWSCreateResult{}, failure
 		}
+		s.progress("aws_open phase=check_host host=%s", hostID)
 		host, err := client.DescribeHostByID(ctx, hostID)
 		if err != nil || host.State != "available" {
 			attempt.Status = "failed"
@@ -211,6 +215,7 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			attempts = append(attempts, attempt)
 			return MacPlan{}, AWSCreateResult{}, AWSCreateAttemptsError{Attempts: attempts, Stage: "wait-instance-running", HostID: hostID, InstanceID: instanceID, Cause: fmt.Errorf("dedicated host %s and instance %s were created; stop retrying and wait or clean up: %w", hostID, instanceID, err)}
 		}
+		s.progress("aws_open phase=associate_eip instance=%s", instanceID)
 		associationID, err := client.AssociateElasticIP(ctx, plan.ElasticIPAllocationID, instanceID)
 		if err != nil {
 			attempt.Status = "failed"
@@ -369,6 +374,7 @@ func (s AWSService) LaunchOnHost(ctx context.Context, profile Profile, hostID st
 	if _, err := client.VerifyElasticIPOwner(ctx, plan); err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
 	}
+	s.progress("aws_open phase=lock_eip")
 	guard, err := s.acquireMacEIP(ctx, client, plan)
 	if err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
@@ -397,6 +403,7 @@ func (s AWSService) LaunchOnHost(ctx context.Context, profile Profile, hostID st
 	if err := s.waitInstanceRunning(ctx, client, plan, instanceID); err != nil {
 		return MacPlan{}, AWSCreateResult{}, err
 	}
+	s.progress("aws_open phase=associate_eip instance=%s", instanceID)
 	associationID, err := client.AssociateElasticIP(ctx, plan.ElasticIPAllocationID, instanceID)
 	if err != nil {
 		return MacPlan{}, AWSCreateResult{}, err

@@ -391,7 +391,10 @@ func TestAWSServiceWaitReadyPollsUntilAllChecksPass(t *testing.T) {
 	if strings.Join(fake.calls, ",") != "status,status" {
 		t.Fatalf("calls = %v", fake.calls)
 	}
-	if len(progress) != 1 || !strings.Contains(progress[0], "Waiting for AWS readiness:") || !strings.Contains(progress[0], "instance_status=initializing") {
+	if len(progress) != 3 || progress[0] != "aws_open phase=wait_ready" ||
+		!strings.Contains(progress[1], "Waiting for AWS readiness:") ||
+		!strings.Contains(progress[1], "instance_status=initializing") ||
+		!strings.HasPrefix(progress[2], "aws_open phase=ready ") {
 		t.Fatalf("progress = %v", progress)
 	}
 }

@@ -2707,7 +2707,7 @@ cm local-agent start</pre>
       const reminder = p ? state.reminders[p.name] : null;
       const model = renderWorkbench(p, status, reminder);
       const task = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p?.name || "");
-      $("workbenchEmptyTask").textContent = ConnectMacWorkbench.releaseResult(state.jobs, p?.name) || "暂无后台任务";
+      $("workbenchEmptyTask").textContent = ConnectMacWorkbench.lifecycleResult(state.jobs, p?.name) || "暂无后台任务";
       $("workbenchEmptyTask").classList.toggle("hidden", !!task);
       $("workbenchActiveTask").classList.toggle("hidden", !task);
       $("workbenchActiveTask").setAttribute("aria-busy", String(!!task?.running));
@@ -4816,12 +4816,16 @@ cm local-agent start</pre>
     }
 
     function handleWorkbenchStatusAction() {
+      if (state.busy) return;
       if ($("statusBtn").dataset.workbenchAction === "details") {
         $("technicalDetails").open = true;
+        const task = ConnectMacWorkbench.activeLifecycleTask(state.jobs, selectedProfile()?.name);
+        if (task?.id) {
+          loadJobLog(task.id);
+          return;
+        }
       }
-      if (!state.busy) {
-        loadStatus();
-      }
+      loadStatus();
     }
 
     function openMemberForm(member = null) {

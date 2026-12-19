@@ -1422,3 +1422,22 @@ func TestWebAWSLifecycleLegacyDeferredDestroyFinalizesAfterAWSIsClean(t *testing
 		}
 	}
 }
+
+func TestWebAWSJobProgressUsesLatestMatchingPhaseWithoutLogFields(t *testing.T) {
+	logFile := t.TempDir() + "/job.log"
+	log := strings.Repeat("previous output\n", 800) +
+		"aws_open phase=allocate_host usd_per_hour=1.23 zone=usw2-az1\n" +
+		"aws_open phase=capacity_rejected zone=usw2-az1\n" +
+		"aws_release phase=wait_instance_termination instance=i-example\n" +
+		"aws_open phase=unrecognized\n"
+	if err := os.WriteFile(logFile, []byte(log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for operation, want := range map[string]string{
+		"aws-open": "capacity_rejected", "aws-destroy": "wait_instance_termination",
+	} {
+		if got := webAWSJobProgressPhase(Job{Type: operation, Log: logFile}); got != want {
+			t.Errorf("phase for %s = %q, want %q", operation, got, want)
+		}
+	}
+}

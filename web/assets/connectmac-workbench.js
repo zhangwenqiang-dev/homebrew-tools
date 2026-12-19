@@ -46,6 +46,34 @@
     },
   };
 
+  const phaseLabels = {
+    inspect_resources: "检查 AWS 资源状态",
+    lock_eip: "获取固定 EIP 占用锁",
+    verify_resources: "核对资源归属",
+    verify_candidates: "核对机型、镜像与可用区",
+    allocate_host: "分配 Dedicated Host",
+    capacity_rejected: "当前可用区容量不足，检查下一候选",
+    check_host: "检查 Dedicated Host 是否可用",
+    reuse_host: "在现有 Dedicated Host 启动 EC2",
+    run_instance: "启动 EC2 实例",
+    instance_started: "等待 EC2 实例运行",
+    associate_eip: "绑定固定 EIP",
+    eip_associated: "固定 EIP 已绑定",
+    wait_ready: "等待 AWS 就绪检查",
+    ready: "AWS 就绪检查通过",
+    disassociate_eip: "解除固定 EIP 关联，保留 IP",
+    terminate_instance: "终止 EC2 实例",
+    wait_instance_termination: "等待 EC2 实例终止",
+    release_host: "请求释放 Dedicated Host",
+    wait_host_release: "等待 Dedicated Host 清理",
+    verify_release: "核对 EC2 和 Dedicated Host 是否已清理",
+  };
+
+  function phaseLabel(job) {
+    const phase = job?.progress_phase;
+    return Object.hasOwn(phaseLabels, phase) ? phaseLabels[phase] : "";
+  }
+
   function stateCopy(state) {
     return stateCopyMap[state] || stateCopyMap.unknown;
   }
@@ -86,6 +114,8 @@
     let label = destroying ? "正在释放 AWS Mac" : "正在打开 AWS Mac";
     if (lifecycleState === "waiting") {
       label = destroying ? "等待 Dedicated Host 可释放" : "等待 Mac 状态检查";
+    } else if (phaseLabel(job)) {
+      label = (destroying ? "释放 · " : "打开 · ") + phaseLabel(job);
     } else if (job.status === "starting") {
       label = destroying ? "正在启动释放任务" : "正在启动打开任务";
     } else if (job.status === "deferred") {
@@ -115,15 +145,17 @@
       activeLifecycleTask(jobs, profileName)?.canContinueRelease === true;
   }
 
-  function releaseResult(jobs, profileName) {
+  function lifecycleResult(jobs, profileName) {
     if (!profileName || !Array.isArray(jobs)) return "";
     const job = jobs.filter((item) => item.profile === profileName &&
       (item.type === "aws-open" || item.type === "aws-destroy") &&
       item.lifecycle_state !== "superseded").sort(newestLifecycleJobFirst)[0];
-    if (job?.type !== "aws-destroy") return "";
-    if (job.lifecycle_state === "finalized") return "释放完成，固定 EIP 已保留";
-    if (job.lifecycle_state === "failed" || TERMINAL_JOB_STATUSES.has(job.status)) return "释放失败";
-    return "";
+    if (!job) return "";
+    const destroying = job.type === "aws-destroy";
+    if (job.lifecycle_state === "finalized") return destroying ? "释放完成，固定 EIP 已保留" : "";
+    if (job.lifecycle_state !== "failed" && !TERMINAL_JOB_STATUSES.has(job.status)) return "";
+    const phase = phaseLabel(job);
+    return (destroying ? "释放失败" : "打开失败") + (phase ? " · 停在「" + phase + "」" : "");
   }
 
   function effectiveState(input) {
@@ -244,7 +276,7 @@
   window.ConnectMacWorkbench = {
     activeLifecycleTask: activeLifecycleTask,
     canContinueRelease: canContinueRelease,
-    releaseResult: releaseResult,
+    lifecycleResult: lifecycleResult,
     effectiveState: effectiveState,
     buildActionModel: buildActionModel,
     stateCopyMap: stateCopyMap,

@@ -1989,8 +1989,59 @@ func (a App) webJobsHandler(configPath string) http.HandlerFunc {
 		sort.Slice(jobs, func(i, j int) bool {
 			return jobs[i].StartedAt.After(jobs[j].StartedAt)
 		})
-		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{"jobs": jobs}})
+		visibleJobs := make([]webJobProgress, 0, len(jobs))
+		seen := make(map[string]bool)
+		for _, job := range jobs {
+			item := webJobProgress{Job: job}
+			if (job.Type == "aws-open" || job.Type == "aws-destroy") &&
+				job.LifecycleState != JobLifecycleSuperseded && !seen[job.Profile] {
+				seen[job.Profile] = true
+				if job.LifecycleState != JobLifecycleFinalized {
+					item.ProgressPhase = webAWSJobProgressPhase(job)
+				}
+			}
+			visibleJobs = append(visibleJobs, item)
+		}
+		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{"jobs": visibleJobs}})
 	}
+}
+
+type webJobProgress struct {
+	Job
+	ProgressPhase string `json:"progress_phase,omitempty"`
+}
+
+func webAWSJobProgressPhase(job Job) string {
+	prefix := "aws_open phase="
+	if job.Type == "aws-destroy" {
+		prefix = "aws_release phase="
+	}
+	var tail bytes.Buffer
+	if err := copyTail(&tail, job.Log, 8*1024); err != nil {
+		return ""
+	}
+	log := tail.String()
+	if strings.HasPrefix(log, "... truncated ...\n") {
+		_, log, _ = strings.Cut(log, "\n")
+		_, log, _ = strings.Cut(log, "\n")
+	}
+	lines := strings.Split(log, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		fields, ok := strings.CutPrefix(lines[i], prefix)
+		if !ok {
+			continue
+		}
+		phase, _, _ := strings.Cut(fields, " ")
+		switch phase {
+		case "inspect_resources", "lock_eip", "verify_resources", "verify_candidates",
+			"allocate_host", "capacity_rejected", "check_host", "reuse_host", "run_instance", "instance_started",
+			"associate_eip", "eip_associated", "wait_ready", "ready",
+			"disassociate_eip", "terminate_instance", "wait_instance_termination",
+			"release_host", "wait_host_release", "verify_release":
+			return phase
+		}
+	}
+	return ""
 }
 
 func (a App) webJobProfileAccess(r *http.Request, configPath string) (map[string]struct{}, bool, error) {

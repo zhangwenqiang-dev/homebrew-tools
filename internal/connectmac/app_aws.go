@@ -401,6 +401,9 @@ func (a App) startAWSDestroyJob(ctx context.Context, profile Profile, plan MacPl
 	return 0
 }
 func (a App) runAWSDestroy(ctx context.Context, profile Profile, plan MacPlan, confirm bool) int {
+	if confirm {
+		a.awsServiceWithProgress().progress("aws_release phase=inspect_resources")
+	}
 	_, status, err := a.AWSService.StatusWithOptions(ctx, profile, AWSStatusOptions{IncludeTerminal: false})
 	if err != nil {
 		_ = writeCurrentJobOutcome(autoReleaseJobOutcome(err, false, "status"))
@@ -430,8 +433,10 @@ func (a App) runAWSDestroy(ctx context.Context, profile Profile, plan MacPlan, c
 		return 1
 	}
 	fmt.Fprint(a.Out, FormatAWSDestroyResult(plan, result))
+	a.awsServiceWithProgress().progress("aws_release phase=verify_release")
 	a.printAWSDestroyFinalStatus(ctx, profile)
 	if len(result.DeferredHosts) > 0 {
+		a.awsServiceWithProgress().progress("aws_release phase=wait_host_release")
 		reason := fmt.Sprintf("AWS destroy deferred for %d dedicated host transition(s)", len(result.DeferredHosts))
 		_ = writeCurrentJobOutcome(JobOutcome{ErrorCategory: JobErrorCategoryRecoverable, ErrorCode: "host_transition", Reason: reason, Deferred: true, ReleaseEvidenceRecorded: true, ReleasedHosts: append([]string(nil), result.ReleasedHosts...)})
 	} else {
@@ -612,6 +617,9 @@ func (a App) runAWSDestroyProfiles(ctx context.Context, cfg Config, refs []strin
 	return 0
 }
 func (a App) runAWSOpen(ctx context.Context, profile Profile, plan MacPlan, confirm bool) int {
+	if confirm {
+		a.awsServiceWithProgress().progress("aws_open phase=inspect_resources")
+	}
 	_, status, err := a.AWSService.Status(ctx, profile)
 	if err != nil {
 		fmt.Fprintf(a.Err, "aws open failed: %v\n", err)
@@ -620,6 +628,9 @@ func (a App) runAWSOpen(ctx context.Context, profile Profile, plan MacPlan, conf
 	action := AWSOpenAction(status)
 	var candidates []AWSCreateAttempt
 	if action.Kind == "create" {
+		if confirm {
+			a.awsServiceWithProgress().progress("aws_open phase=verify_candidates")
+		}
 		_, values, err := a.AWSService.CreateCandidates(ctx, profile)
 		if err != nil {
 			fmt.Fprintf(a.Err, "aws open failed: %v\n", err)

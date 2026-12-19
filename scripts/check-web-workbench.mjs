@@ -16,7 +16,7 @@ new vm.Script(source, { filename: "web/assets/connectmac-workbench.js" }).runInC
 const {
   activeLifecycleTask,
   canContinueRelease,
-  releaseResult,
+  lifecycleResult,
   effectiveState,
   buildActionModel,
   stateCopyMap,
@@ -101,15 +101,22 @@ assert.equal(activeLifecycleTask([deferredRelease], "build-mac").running, false)
 assert.equal(canContinueRelease([deferredRelease], "build-mac"), true);
 assert.equal(canContinueRelease([{ ...deferredRelease, released_hosts: ["h-1"] }], "build-mac"), false);
 assert.equal(canContinueRelease([deferredRelease], "build-mac", { auto_release_state: "retrying" }), false);
-assert.equal(releaseResult([deferredRelease], "build-mac"), "");
+assert.equal(lifecycleResult([deferredRelease], "build-mac"), "");
 const completedRelease = { ...deferredRelease, lifecycle_state: "finalized" };
 assert.equal(activeLifecycleTask([completedRelease], "build-mac"), null);
-assert.equal(releaseResult([completedRelease], "build-mac"), "释放完成，固定 EIP 已保留");
+assert.equal(lifecycleResult([completedRelease], "build-mac"), "释放完成，固定 EIP 已保留");
 const failedRelease = {
   ...deferredRelease, id: "release-2", started_at: "2026-07-31T02:08:04Z", status: "failed",
 };
-assert.equal(releaseResult([completedRelease, failedRelease], "build-mac"), "释放失败");
-assert.equal(releaseResult([completedRelease, { ...failedRelease, type: "aws-open" }], "build-mac"), "");
+assert.equal(lifecycleResult([completedRelease, failedRelease], "build-mac"), "释放失败");
+assert.equal(lifecycleResult([completedRelease, { ...failedRelease, type: "aws-open" }], "build-mac"), "打开失败");
+
+const opening = { ...deferredRelease, type: "aws-open", status: "running", progress_phase: "allocate_host" };
+assert.equal(activeLifecycleTask([opening], "build-mac").label, "打开 · 分配 Dedicated Host");
+const releasingJob = { ...deferredRelease, status: "running", progress_phase: "wait_instance_termination" };
+assert.equal(activeLifecycleTask([releasingJob], "build-mac").label, "释放 · 等待 EC2 实例终止");
+assert.equal(lifecycleResult([{ ...failedRelease, progress_phase: "release_host" }], "build-mac"), "释放失败 · 停在「请求释放 Dedicated Host」");
+assert.equal(lifecycleResult([{ ...opening, status: "failed" }], "build-mac"), "打开失败 · 停在「分配 Dedicated Host」");
 
 const runAWSStart = html.indexOf("async function runAWS(");
 const runAWSEnd = html.indexOf("\n    async function previewAWS(", runAWSStart);

@@ -65,6 +65,7 @@ func (s AWSService) WaitReady(ctx context.Context, profile Profile) (MacPlan, AW
 		interval = 30 * time.Second
 	}
 	deadline := time.Now().Add(timeout)
+	s.progress("aws_open phase=wait_ready")
 	var last AWSStatus
 	for {
 		status, err := client.DescribeStatus(ctx, plan)
