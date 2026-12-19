@@ -659,6 +659,39 @@ cm local-agent start</pre>
       </div>
     </div>
   </div>
+  <div id="awsCenterEditor" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="awsCenterEditorTitle">
+    <form id="awsCenterForm" class="picker-card modal-content d-flex flex-column">
+      <div class="modal-header justify-content-between gap-2">
+        <h2 id="awsCenterEditorTitle" class="modal-title">添加</h2>
+        <button id="awsCenterClose" type="button" class="btn btn-sm btn-outline-secondary">关闭</button>
+      </div>
+      <div class="modal-body overflow-auto">
+        <fieldset id="awsCenterFields">
+          <p class="small text-body-secondary">填写 CM 服务端已配置的 AWS Profile 名称。留空使用默认凭据。</p>
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label for="awsCenterProfile" class="form-label">AWS Profile</label>
+              <input id="awsCenterProfile" class="form-control" list="awsCenterKnownProfiles" maxlength="128" placeholder="cm-user">
+              <datalist id="awsCenterKnownProfiles"></datalist>
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="awsCenterRegion" class="form-label">Region</label>
+              <input id="awsCenterRegion" class="form-control" maxlength="48" placeholder="us-west-2" required>
+            </div>
+          </div>
+        </fieldset>
+        <div id="awsCenterDeleteCopy" class="hidden">
+          <p class="mb-1">确认移除此 AWS Profile 和 Region 的登记？</p>
+          <strong id="awsCenterDeleteTarget" class="text-break"></strong>
+        </div>
+        <p id="awsCenterEditorStatus" class="small mb-0 mt-2 text-danger hidden" role="status"></p>
+      </div>
+      <div class="picker-actions modal-footer">
+        <button id="awsCenterCancel" type="button" class="btn btn-sm btn-outline-secondary">取消</button>
+        <button id="awsCenterSubmit" type="submit" class="btn btn-sm btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
   <div id="profileFormLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="profileFormTitle">
     <div class="picker-card modal-content">
       <div class="section-head modal-header">
@@ -1118,30 +1151,14 @@ cm local-agent start</pre>
         </section>
 
         <section id="awsCenterView" class="view hidden card shadow-sm cm-admin-view">
-          <div class="section-head card-header"><h2>AWS 中心</h2></div>
-          <div class="card-body">
-            <form id="awsCenterForm">
-              <p class="small text-body-secondary">录入 CM 服务端已配置的 AWS Profile 名称和 Region。留空使用默认凭据。</p>
-              <div class="row g-2 align-items-end">
-                <div class="col-12 col-sm">
-                  <label for="awsCenterProfile" class="form-label">AWS Profile</label>
-                  <input id="awsCenterProfile" class="form-control" list="awsCenterKnownProfiles" maxlength="128" placeholder="cm-user">
-                  <datalist id="awsCenterKnownProfiles"></datalist>
-                </div>
-                <div class="col-12 col-sm">
-                  <label for="awsCenterRegion" class="form-label">Region</label>
-                  <input id="awsCenterRegion" class="form-control" maxlength="48" placeholder="us-west-2" required>
-                </div>
-                <div class="col-12 col-sm-auto">
-                  <button id="awsCenterAdd" class="btn btn-primary w-100" type="submit">添加</button>
-                </div>
-              </div>
-              <p id="awsCenterStatus" class="small mt-2 mb-0" role="status"></p>
-            </form>
+          <div class="section-head card-header">
+            <h2>AWS 中心</h2>
+            <button id="awsCenterAdd" type="button" class="btn btn-sm btn-primary">添加</button>
           </div>
+          <p id="awsCenterStatus" class="small mx-3 mt-2 mb-2 hidden" role="status"></p>
           <div class="table-scroll">
             <table class="table table-sm table-hover align-middle mb-0">
-              <thead><tr><th scope="col">AWS Profile</th><th scope="col">Region</th></tr></thead>
+              <thead><tr><th scope="col">AWS Profile</th><th scope="col">Region</th><th scope="col">操作</th></tr></thead>
               <tbody id="awsCenterRows"></tbody>
             </table>
           </div>
@@ -1343,6 +1360,7 @@ cm local-agent start</pre>
         autoReleaseLayer: closeAutoReleaseDialog,
         memberFormLayer: closeMemberForm,
         profileFormLayer: closeProfileForm,
+        awsCenterEditor: closeAWSCenterEditor,
       };
       (closers[layer?.id] || (() => closeDialog(layer)))();
     }
@@ -1862,9 +1880,10 @@ cm local-agent start</pre>
 
     function showAuth() {
       awsCenterRequest = null;
-      renderAWSProfiles([]);
+      renderAWSProfiles([], false);
+      closeDialog($("awsCenterEditor"), {restoreFocus: false});
       $("awsCenterForm").reset();
-      $("awsCenterStatus").textContent = "";
+      setAWSCenterStatus("");
       for (const id of Object.keys(listPages)) delete listPages[id];
       bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
       $("jobsLogTitle").textContent = "任务日志";
@@ -2252,20 +2271,33 @@ cm local-agent start</pre>
     }
 
     let awsCenterSources = [];
+    let awsCenterLoaded = false;
     let awsCenterRequest;
+    let awsCenterMode;
+    let awsCenterOriginal;
+    let awsCenterSaving = false;
 
-    function renderAWSProfiles(sources) {
+    function setAWSCenterStatus(message, id = "awsCenterStatus") {
+      const status = $(id);
+      status.textContent = message;
+      status.classList.toggle("hidden", !message);
+    }
+
+    function renderAWSProfiles(sources, loaded = true) {
+      awsCenterLoaded = loaded;
       awsCenterSources = sources;
       profileFormOptions("awsCenterKnownProfiles", sources.map((source) => source.profile));
-      $("awsCenterRows").innerHTML = sources.map((source) =>
+      $("awsCenterRows").innerHTML = sources.map((source, index) =>
         '<tr><td data-label="AWS Profile" class="text-break">' + escapeHTML(source.profile || "默认凭据") +
-        '</td><td data-label="Region">' + escapeHTML(source.region) + '</td></tr>').join("") ||
-        '<tr><td colspan="2" class="text-body-secondary">暂无 AWS Profile 和 Region 配置。</td></tr>';
+        '</td><td data-label="Region">' + escapeHTML(source.region) + '</td><td data-label="操作">' +
+        '<div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-aws-edit="' + index + '">编辑</button>' +
+        '<button type="button" class="btn btn-sm btn-outline-danger" data-aws-delete="' + index + '">删除</button></div></td></tr>').join("") ||
+        '<tr><td colspan="3" class="text-body-secondary">暂无 AWS Profile 和 Region 配置。</td></tr>';
       if (!$("profileFormLayer").classList.contains("hidden")) renderProfileFormChoices();
     }
 
     async function refreshAWSProfiles() {
-      if ($("awsCenterAdd").disabled) return;
+      if (awsCenterSaving) return;
       const request = Symbol();
       awsCenterRequest = request;
       try {
@@ -2273,35 +2305,64 @@ cm local-agent start</pre>
         if (awsCenterRequest === request) renderAWSProfiles(data?.sources || []);
       } catch (err) {
         if (awsCenterRequest === request && state.view === "awsCenterView") {
-          $("awsCenterStatus").textContent = sanitizedOperationMessage(err);
+          setAWSCenterStatus(sanitizedOperationMessage(err));
         }
       }
     }
 
-    async function addAWSProfileSource(event) {
+    function openAWSCenterEditor(mode, source = null) {
+      if (!isAdmin() || awsCenterSaving) return;
+      awsCenterMode = mode;
+      awsCenterOriginal = source;
+      const removing = mode === "delete";
+      $("awsCenterEditorTitle").textContent = removing ? "删除 AWS 配置" : source ? "编辑" : "添加";
+      $("awsCenterProfile").value = source?.profile || "";
+      $("awsCenterRegion").value = source?.region || "";
+      $("awsCenterFields").disabled = removing;
+      $("awsCenterFields").classList.toggle("hidden", removing);
+      $("awsCenterDeleteCopy").classList.toggle("hidden", !removing);
+      $("awsCenterDeleteTarget").textContent = removing ? (source.profile || "默认凭据") + " · " + source.region : "";
+      $("awsCenterSubmit").textContent = removing ? "删除" : "保存";
+      setButtonVariant($("awsCenterSubmit"), removing ? "danger" : "primary");
+      setAWSCenterStatus("", "awsCenterEditorStatus");
+      openDialog($("awsCenterEditor"), removing ? $("awsCenterCancel") : $("awsCenterProfile"));
+    }
+
+    function closeAWSCenterEditor() {
+      if (!awsCenterSaving) closeDialog($("awsCenterEditor"));
+    }
+
+    async function saveAWSProfileSource(event) {
       event.preventDefault();
-      const profile = $("awsCenterProfile").value.trim();
-      const region = $("awsCenterRegion").value.trim();
-      const status = $("awsCenterStatus");
-      const button = $("awsCenterAdd");
-      if (!isAdmin() || button.disabled || !region) return;
+      if (!isAdmin() || awsCenterSaving) return;
+      const removing = awsCenterMode === "delete";
+      const payload = removing ? {original: awsCenterOriginal, delete: true} : {
+        profile: $("awsCenterProfile").value.trim(),
+        region: $("awsCenterRegion").value.trim(),
+        ...(awsCenterOriginal && {original: awsCenterOriginal}),
+      };
+      if (!removing && !payload.region) return;
       const request = Symbol();
       awsCenterRequest = request;
-      button.disabled = true;
-      status.textContent = "正在保存…";
+      awsCenterSaving = true;
+      $("awsCenterCancel").focus();
+      $("awsCenterSubmit").disabled = true;
+      setAWSCenterStatus("", "awsCenterEditorStatus");
       try {
         const {data} = await api("/api/aws/profiles", {
-          method: "POST", body: JSON.stringify({profile, region}),
+          method: "POST", body: JSON.stringify(payload),
         });
         if (awsCenterRequest === request) {
+          closeDialog($("awsCenterEditor"), {restoreFocus: false});
           renderAWSProfiles(data?.sources || []);
-          $("awsCenterRegion").value = "";
-          status.textContent = "已添加，可在 CM Profile 中选择。";
+          setAWSCenterStatus(removing ? "已删除登记。" : "已保存，可在 CM Profile 中选择。");
+          if (state.view === "awsCenterView") $("awsCenterAdd").focus();
         }
       } catch (err) {
-        if (awsCenterRequest === request) status.textContent = sanitizedOperationMessage(err);
+        if (awsCenterRequest === request) setAWSCenterStatus(sanitizedOperationMessage(err), "awsCenterEditorStatus");
       } finally {
-        button.disabled = false;
+        awsCenterSaving = false;
+        $("awsCenterSubmit").disabled = false;
       }
     }
 
@@ -6033,7 +6094,19 @@ cm local-agent start</pre>
     for (const id of ["profileFormEIPAllocation", "profileFormEIPPublic"]) {
       $(id).addEventListener("input", () => { delete autoFilledEIP[id]; });
     }
-    $("awsCenterForm").addEventListener("submit", addAWSProfileSource);
+    $("awsCenterAdd").addEventListener("click", () => openAWSCenterEditor("add"));
+    $("awsCenterClose").addEventListener("click", closeAWSCenterEditor);
+    $("awsCenterCancel").addEventListener("click", closeAWSCenterEditor);
+    $("awsCenterForm").addEventListener("submit", saveAWSProfileSource);
+    $("awsCenterEditor").addEventListener("click", (event) => {
+      if (event.target === $("awsCenterEditor")) closeAWSCenterEditor();
+    });
+    $("awsCenterRows").addEventListener("click", (event) => {
+      const edit = event.target.closest("[data-aws-edit]");
+      const remove = event.target.closest("[data-aws-delete]");
+      const source = awsCenterSources[edit?.dataset.awsEdit ?? remove?.dataset.awsDelete];
+      if (source) openAWSCenterEditor(edit ? "edit" : "delete", source);
+    });
     $("profileFormCloseBtn").addEventListener("click", closeProfileForm);
     $("profileFormLayer").addEventListener("click", (event) => {
       if (event.target === $("profileFormLayer")) closeProfileForm();
