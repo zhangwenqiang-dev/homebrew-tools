@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 )
 
@@ -35,30 +34,16 @@ func (a App) runMacCatalogWorker(ctx context.Context) {
 }
 
 func (a App) refreshManagedMacCatalogs(ctx context.Context, store MySQLMemberStore, now time.Time) {
-	profiles, err := store.ListManagedProfiles("")
+	data, err := store.Load()
 	if err != nil {
-		fmt.Fprintf(a.Err, "Mac AMI catalog profiles: %v\n", err)
+		fmt.Fprintf(a.Err, "Mac AMI catalog sources: %v\n", err)
 		return
 	}
 	day := now.In(macCatalogZone).Format(time.DateOnly)
-	seen := make(map[macCatalogSource]bool)
-	for _, record := range profiles {
+	for _, source := range awsCatalogSources(data) {
 		if ctx.Err() != nil {
 			return
 		}
-		if !record.Enabled {
-			continue
-		}
-		profile, err := ParseSingleProfileYAML(record.ProfileYAML)
-		if err != nil {
-			fmt.Fprintf(a.Err, "Mac AMI catalog profile %s: %v\n", record.Name, err)
-			continue
-		}
-		source := macCatalogSource{Profile: strings.TrimSpace(profile.AWS.Profile), Region: strings.TrimSpace(profile.AWS.Region)}
-		if source.Region == "" || seen[source] {
-			continue
-		}
-		seen[source] = true
 		refreshCtx, cancel := context.WithTimeout(ctx, time.Minute)
 		err = store.refreshMacCatalog(refreshCtx, source, day, now, fetchMacCatalog)
 		cancel()

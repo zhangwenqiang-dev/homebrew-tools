@@ -65,6 +65,7 @@ type MemberRepository interface {
 	SetProfileOwner(profileName, memberEmail string) (PublicProfileOwner, error)
 	SetProfileOwnerAndRecordEvent(profileName, memberEmail string, event OperationEvent) (PublicProfileOwner, error)
 	ClearProfileOwner(profileName string) error
+	AddAWSProfileSource(source macCatalogSource) ([]macCatalogSource, error)
 	ListManagedProfiles(memberEmail string) ([]ManagedProfile, error)
 	UpsertManagedProfile(profile Profile) (ManagedProfile, error)
 	SetManagedProfileEnabled(profileName string, enabled bool) (ManagedProfile, error)
@@ -102,6 +103,7 @@ type MemberRepository interface {
 }
 
 type MemberData struct {
+	AWSProfiles      []macCatalogSource   `json:"aws_profiles,omitempty"`
 	Members          []Member             `json:"members"`
 	Assignments      []AppleAccountMember `json:"assignments"`
 	ProfileOwners    []ProfileOwner       `json:"profile_owners"`

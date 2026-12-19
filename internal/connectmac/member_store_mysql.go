@@ -2,6 +2,7 @@ package connectmac
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -543,6 +544,11 @@ func (s MySQLMemberStore) Load() (MemberData, error) {
 			return MemberData{}, err
 		}
 		switch key {
+		case "aws_profiles":
+			if err := json.Unmarshal([]byte(value), &out.AWSProfiles); err != nil {
+				rows.Close()
+				return MemberData{}, fmt.Errorf("read AWS center configuration: %w", err)
+			}
 		case "auth_secret":
 			out.Settings.AuthSecret = value
 		case "default_owner_email":
@@ -635,6 +641,13 @@ func (s MySQLMemberStore) saveUnlocked(data MemberData) error {
 		"default_status_filter": data.Settings.DefaultStatusFilter,
 		"background_confirm":    fmt.Sprintf("%t", data.Settings.BackgroundConfirm),
 		"show_released":         fmt.Sprintf("%t", data.Settings.ShowReleased),
+	}
+	if len(data.AWSProfiles) > 0 {
+		value, err := json.Marshal(data.AWSProfiles)
+		if err != nil {
+			return err
+		}
+		settings["aws_profiles"] = string(value)
 	}
 	for key, value := range settings {
 		if _, err := tx.Exec(`INSERT INTO cm_settings (setting_key, setting_value) VALUES (?, ?)`, key, value); err != nil {

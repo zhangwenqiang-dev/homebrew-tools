@@ -778,6 +778,7 @@ cm local-agent start</pre>
       <nav class="sidebar nav nav-pills cm-admin-nav" aria-label="管理页面导航">
         <button class="nav-btn active nav-link" data-view="profilesView">首页</button>
         <button class="nav-btn admin-only nav-link" data-view="profilesAdminView">Profiles</button>
+        <button class="nav-btn admin-only nav-link" data-view="awsCenterView">AWS 中心</button>
         <button class="nav-btn admin-only nav-link" data-view="macCatalogView">Mac 镜像目录</button>
         <button class="nav-btn nav-link" data-view="jobsView">后台任务</button>
         <button class="nav-btn admin-only nav-link" data-view="userManagementView">用户管理</button>
@@ -1108,6 +1109,36 @@ cm local-agent start</pre>
             <button id="emptyAddMemberBtn" class="primary admin-only btn btn-sm btn-primary">添加</button>
           </div>
           <nav id="membersPagination" class="hidden border-top px-3 py-2" aria-label="用户管理分页"></nav>
+        </section>
+
+        <section id="awsCenterView" class="view hidden card shadow-sm cm-admin-view">
+          <div class="section-head card-header"><h2>AWS 中心</h2></div>
+          <div class="card-body">
+            <form id="awsCenterForm">
+              <p class="small text-body-secondary">录入 CM 服务端已配置的 AWS Profile 名称和 Region。留空使用默认凭据。</p>
+              <div class="row g-2 align-items-end">
+                <div class="col-12 col-sm">
+                  <label for="awsCenterProfile" class="form-label">AWS Profile</label>
+                  <input id="awsCenterProfile" class="form-control" list="awsCenterKnownProfiles" maxlength="128" placeholder="cm-user">
+                  <datalist id="awsCenterKnownProfiles"></datalist>
+                </div>
+                <div class="col-12 col-sm">
+                  <label for="awsCenterRegion" class="form-label">Region</label>
+                  <input id="awsCenterRegion" class="form-control" maxlength="48" placeholder="us-west-2" required>
+                </div>
+                <div class="col-12 col-sm-auto">
+                  <button id="awsCenterAdd" class="btn btn-primary w-100" type="submit">添加</button>
+                </div>
+              </div>
+              <p id="awsCenterStatus" class="small mt-2 mb-0" role="status"></p>
+            </form>
+          </div>
+          <div class="table-scroll">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead><tr><th scope="col">AWS Profile</th><th scope="col">Region</th></tr></thead>
+              <tbody id="awsCenterRows"></tbody>
+            </table>
+          </div>
         </section>
 
         <section id="macCatalogView" class="view hidden card shadow-sm cm-admin-view">
@@ -1451,6 +1482,7 @@ cm local-agent start</pre>
         path === "/api/profile-owners" ||
         path.startsWith("/api/profile-owner/") ||
         path === "/api/managed-profiles" ||
+        path === "/api/aws/profiles" ||
         path === "/api/aws/mac-catalog" ||
         path.startsWith("/api/managed-profile/") ||
         path === "/api/release-reminders" ||
@@ -1823,6 +1855,10 @@ cm local-agent start</pre>
     }
 
     function showAuth() {
+      awsCenterRequest = null;
+      renderAWSProfiles([]);
+      $("awsCenterForm").reset();
+      $("awsCenterStatus").textContent = "";
       for (const id of Object.keys(listPages)) delete listPages[id];
       bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
       $("jobsLogTitle").textContent = "任务日志";
@@ -1891,7 +1927,7 @@ cm local-agent start</pre>
     }
 
     function showView(viewID, options = {}) {
-      if ((viewID === "userManagementView" || viewID === "profilesAdminView" || viewID === "macCatalogView") && !isAdmin()) {
+      if ((viewID === "userManagementView" || viewID === "profilesAdminView" || viewID === "macCatalogView" || viewID === "awsCenterView") && !isAdmin()) {
         viewID = "profilesView";
       }
       if (state.view === "syncView" && viewID !== "syncView") {
@@ -1915,6 +1951,7 @@ cm local-agent start</pre>
       renderSelected();
       renderUserPage();
       updateBrowserHistory(viewID, options.history);
+      if (viewID === "awsCenterView") void refreshAWSProfiles();
       if (viewID === "macCatalogView") void loadMacCatalog();
       void refreshMacCosts();
     }
@@ -2206,6 +2243,60 @@ cm local-agent start</pre>
       renderMembers();
       renderAssignMemberOptions();
       renderSettingsMemberOptions();
+    }
+
+    let awsCenterSources = [];
+    let awsCenterRequest;
+
+    function renderAWSProfiles(sources) {
+      awsCenterSources = sources;
+      profileFormOptions("awsCenterKnownProfiles", sources.map((source) => source.profile));
+      $("awsCenterRows").innerHTML = sources.map((source) =>
+        '<tr><td data-label="AWS Profile" class="text-break">' + escapeHTML(source.profile || "默认凭据") +
+        '</td><td data-label="Region">' + escapeHTML(source.region) + '</td></tr>').join("") ||
+        '<tr><td colspan="2" class="text-body-secondary">暂无 AWS Profile 和 Region 配置。</td></tr>';
+      if (!$("profileFormLayer").classList.contains("hidden")) renderProfileFormChoices();
+    }
+
+    async function refreshAWSProfiles() {
+      if ($("awsCenterAdd").disabled) return;
+      const request = Symbol();
+      awsCenterRequest = request;
+      try {
+        const {data} = await api("/api/aws/profiles", {timeoutMs: componentLoadTimeoutMS});
+        if (awsCenterRequest === request) renderAWSProfiles(data?.sources || []);
+      } catch (err) {
+        if (awsCenterRequest === request && state.view === "awsCenterView") {
+          $("awsCenterStatus").textContent = sanitizedOperationMessage(err);
+        }
+      }
+    }
+
+    async function addAWSProfileSource(event) {
+      event.preventDefault();
+      const profile = $("awsCenterProfile").value.trim();
+      const region = $("awsCenterRegion").value.trim();
+      const status = $("awsCenterStatus");
+      const button = $("awsCenterAdd");
+      if (!isAdmin() || button.disabled || !region) return;
+      const request = Symbol();
+      awsCenterRequest = request;
+      button.disabled = true;
+      status.textContent = "正在保存…";
+      try {
+        const {data} = await api("/api/aws/profiles", {
+          method: "POST", body: JSON.stringify({profile, region}),
+        });
+        if (awsCenterRequest === request) {
+          renderAWSProfiles(data?.sources || []);
+          $("awsCenterRegion").value = "";
+          status.textContent = "已添加，可在 CM Profile 中选择。";
+        }
+      } catch (err) {
+        if (awsCenterRequest === request) status.textContent = sanitizedOperationMessage(err);
+      } finally {
+        button.disabled = false;
+      }
     }
 
     let macCatalogRecords = [];
@@ -5258,7 +5349,7 @@ cm local-agent start</pre>
         region: entry.region || yamlField(entry.profile_yaml || "", "region"),
         yaml: entry.profile_yaml || "",
       }));
-      const known = [...macCatalogRecords, ...saved];
+      const known = [...awsCenterSources, ...macCatalogRecords, ...saved];
       profileFormOptions("profileAWSProfiles", known.map((entry) => entry.profile));
       profileFormOptions("profileAWSRegions", known.filter((entry) => (entry.profile || "") === profile).map((entry) => entry.region));
       const inScope = (entry) => region && (entry.profile || "") === profile && entry.region === region;
@@ -5326,6 +5417,7 @@ cm local-agent start</pre>
         });
       }
       openDialog($("profileFormLayer"), $("profileFormName"));
+      void refreshAWSProfiles();
       void lookupProfileDefaults();
     }
 
@@ -5900,6 +5992,7 @@ cm local-agent start</pre>
     for (const id of ["profileFormEIPAllocation", "profileFormEIPPublic"]) {
       $(id).addEventListener("input", () => { delete autoFilledEIP[id]; });
     }
+    $("awsCenterForm").addEventListener("submit", addAWSProfileSource);
     $("profileFormCloseBtn").addEventListener("click", closeProfileForm);
     $("profileFormLayer").addEventListener("click", (event) => {
       if (event.target === $("profileFormLayer")) closeProfileForm();

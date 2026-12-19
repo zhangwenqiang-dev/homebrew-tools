@@ -745,6 +745,7 @@ func (a App) newWebHandler(configPath string) http.Handler {
 	mux.HandleFunc("/api/release-reminder/auto-release", a.requireWebRole(a.webReleaseReminderAutoReleaseHandler(configPath), "viewer", "operator", "admin"))
 	mux.HandleFunc("/api/release-reminder/cleanup", a.requireWebRole(a.webReleaseReminderCleanupHandler(), "admin"))
 	mux.HandleFunc("/api/aws/mac-costs", a.webMacCostsHandler(configPath))
+	mux.HandleFunc("/api/aws/profiles", a.requireWebRole(a.webAWSProfilesHandler(), "admin"))
 	mux.HandleFunc("/api/aws/mac-catalog", a.requireWebRole(a.webMacCatalogHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profiles", a.requireWebRole(a.webManagedProfilesHandler(), "viewer", "operator", "admin"))
 	mux.HandleFunc("/api/managed-profile/aws-defaults", a.requireWebRole(a.webProfileFormDefaultsHandler(), "admin"))
@@ -855,6 +856,7 @@ func isRemoteUserAPIPath(path string) bool {
 		path == "/api/profile-owners" ||
 		strings.HasPrefix(path, "/api/profile-owner/") ||
 		path == "/api/managed-profiles" ||
+		path == "/api/aws/profiles" ||
 		path == "/api/aws/mac-catalog" ||
 		path == "/api/aws/mac-costs" ||
 		strings.HasPrefix(path, "/api/managed-profile/") ||
