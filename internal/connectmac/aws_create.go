@@ -178,6 +178,23 @@ func (s AWSService) Create(ctx context.Context, profile Profile) (MacPlan, AWSCr
 			failure.Cause = errors.Join(err, reconcileErr)
 			return MacPlan{}, AWSCreateResult{}, failure
 		}
+		host, err := client.DescribeHostByID(ctx, hostID)
+		if err != nil || host.State != "available" {
+			attempt.Status = "failed"
+			attempt.Detail = fmt.Sprintf("host=%s state=%s", hostID, emptyStatus(host.State))
+			if err != nil {
+				err = fmt.Errorf("cannot verify allocated dedicated host %s: %w", hostID, err)
+			} else {
+				err = fmt.Errorf("dedicated host %s is %s; preview opening again when the host is available to reuse it", hostID, emptyStatus(host.State))
+				if host.State == "pending" {
+					attempt.Status = "pending"
+				}
+			}
+			s.progress("aws_open phase=check_host %s", attempt.Detail)
+			return MacPlan{}, AWSCreateResult{}, AWSCreateAttemptsError{
+				Attempts: append(attempts, attempt), Stage: "check-host", HostID: hostID, Cause: err,
+			}
+		}
 		attempt.Detail = fmt.Sprintf("host=%s", hostID)
 		s.progress("aws_open phase=run_instance host=%s ami=%s subnet=%s", hostID, attempt.AMI, attempt.SubnetID)
 		instanceID, err := client.RunInstance(ctx, attemptPlan, hostID, attempt.InstanceType, attempt.AMI)

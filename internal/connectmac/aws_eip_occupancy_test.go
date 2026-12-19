@@ -236,3 +236,42 @@ func TestAWSEIPConfirmedCatalogFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestAWSEIPPendingNewHostIsRetainedForReuse(t *testing.T) {
+	ctx := context.Background()
+	profile := validAWSProfile()
+	guard := &fakeEIPGuard{}
+	fake := &fakeAWSClient{eip: ElasticIP{Tags: []AWSTagConfig{profile.AWS.ElasticIPOwnerTag}}}
+	client := &fallbackAWSClient{fakeAWSClient: fake}
+	service := testAWSService(fake)
+	service.NewClient = func(context.Context, MacPlan) (AWSClient, error) { return client, nil }
+	service.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+	plan, err := service.Plan(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.host = DedicatedHostStatus{
+		HostID: "h-created", State: "pending", InstanceType: plan.SelectedInstanceType,
+		ZoneID: plan.AvailabilityZoneIDs[0], Tags: managedRequiredTags(plan),
+	}
+	_, _, err = service.Create(ctx, profile)
+	var stopped AWSCreateAttemptsError
+	if !errors.As(err, &stopped) || stopped.Stage != "check-host" || stopped.HostID != fake.host.HostID ||
+		len(client.allocations) != 1 || guard.state.HostID != fake.host.HostID {
+		t.Fatalf("pending host must stop and remain occupied: err=%v allocations=%v state=%+v", err, client.allocations, guard.state)
+	}
+	for _, call := range fake.calls {
+		if strings.HasPrefix(call, "run:") || strings.HasPrefix(call, "terminate:") || strings.HasPrefix(call, "release:") {
+			t.Fatalf("pending host triggered unexpected mutation: %s", call)
+		}
+	}
+	_, status, err := reconcileMacEIP(ctx, client, plan, guard)
+	if err != nil || AWSOpenAction(status).Kind != "blocked" {
+		t.Fatalf("pending host must block a new allocation: status=%+v err=%v", status, err)
+	}
+	fake.host.State = "available"
+	_, result, err := service.LaunchOnHost(ctx, profile, fake.host.HostID)
+	if err != nil || result.HostID != fake.host.HostID || result.InstanceID == "" || len(client.allocations) != 1 {
+		t.Fatalf("available host must be reused: result=%+v err=%v allocations=%v", result, err, client.allocations)
+	}
+}
