@@ -6,7 +6,7 @@
   <title>ConnectMac</title>
   <link rel="icon" type="image/svg+xml" href="assets/connectmac-mark.svg">
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=6">
+  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=8">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
   <script src="/vendor/xterm/xterm.js"></script>
   <style>
@@ -274,7 +274,6 @@
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
-    .jobs { max-height: 220px; overflow: auto; border-top: 1px solid var(--line); }
     .members-panel { border-top: 1px solid var(--line); }
     .member-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
     .member-form input { width: 190px; }
@@ -416,7 +415,7 @@
     }
     .app-layout.container-fluid { width: 100%; max-width: 2400px; margin-inline: auto; }
     .table-scroll { min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; }
-    .profile-table-scroll table { min-width: 48rem; }
+    .profile-table-scroll table { min-width: 42rem; }
     .member-table-scroll table { min-width: 900px; }
     .picker-card { min-width: 0; max-width: calc(100vw - 36px); }
     .profile-form-grid { min-height: 0; }
@@ -475,7 +474,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=5">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=6">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -736,7 +735,7 @@ cm local-agent start</pre>
         </div>
         <input id="challengeAnswer" aria-describedby="challengeQuestion" placeholder="请输入上面问题的答案" class="form-control form-control-sm">
       </div>
-      <button id="authSubmitBtn" class="primary btn btn-primary w-100" disabled>登录</button>
+      <button id="authSubmitBtn" class="primary btn btn-sm btn-primary" disabled>登录</button>
       <div id="authStatus" class="status-line" role="status" aria-live="polite"></div>
     </div>
   </div>
@@ -765,6 +764,7 @@ cm local-agent start</pre>
         <button class="nav-btn active nav-link" data-view="profilesView">首页</button>
         <button class="nav-btn admin-only nav-link" data-view="profilesAdminView">Profiles</button>
         <button class="nav-btn admin-only nav-link" data-view="macCatalogView">Mac 镜像目录</button>
+        <button class="nav-btn nav-link" data-view="jobsView">后台任务</button>
         <button class="nav-btn admin-only nav-link" data-view="userManagementView">用户管理</button>
       </nav>
       <main>
@@ -792,9 +792,8 @@ cm local-agent start</pre>
             <table class="table table-hover align-middle mb-0">
               <thead>
                 <tr>
-                  <th scope="col" style="width: 21%">Profile</th>
-                  <th scope="col" style="width: 25%">Apple</th>
-                  <th scope="col" style="width: 12%">负责人</th>
+                  <th scope="col" style="width: 41%">Apple</th>
+                  <th scope="col" style="width: 17%">负责人</th>
                   <th scope="col" style="width: 13%">Region</th>
                   <th scope="col" style="width: 13%">状态</th>
                   <th scope="col" style="width: 16%">操作</th>
@@ -921,25 +920,36 @@ cm local-agent start</pre>
                 <div id="statusLine" class="status-line">选择一个 profile 后开始。</div>
                 <pre id="output"></pre>
               </div>
-              <div class="technical-jobs-head">
-                <h2>后台任务</h2>
-                <button id="refreshJobs" class="btn btn-sm btn-outline-secondary">刷新任务</button>
-              </div>
-              <div class="jobs">
-                <table class="table table-hover align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th style="width: 34%">Job</th>
-                      <th style="width: 22%">Profile</th>
-                      <th style="width: 16%">Status</th>
-                      <th style="width: 18%">Started</th>
-                      <th style="width: 10%">日志</th>
-                    </tr>
-                  </thead>
-                  <tbody id="jobs"></tbody>
-                </table>
-              </div>
             </details>
+          </div>
+        </section>
+
+        <section id="jobsView" class="view hidden card shadow-sm cm-admin-view">
+          <div class="section-head card-header">
+            <h2>后台任务</h2>
+            <button id="refreshJobs" class="btn btn-sm btn-outline-secondary">刷新任务</button>
+          </div>
+          <p id="jobsStatus" class="text-body-secondary small mx-3 mt-3 mb-0 hidden" role="status"></p>
+          <div id="jobsLogPanel" class="output hidden" aria-labelledby="jobsLogTitle">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <h3 id="jobsLogTitle" class="h6 mb-0 text-break"></h3>
+              <button id="closeJobsLog" type="button" class="btn btn-sm btn-outline-secondary">关闭日志</button>
+            </div>
+            <pre id="jobsLogOutput" class="mb-0" tabindex="0" aria-labelledby="jobsLogTitle"></pre>
+          </div>
+          <div class="table-scroll">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col" style="width: 34%">Job</th>
+                  <th scope="col" style="width: 18%">Profile</th>
+                  <th scope="col" style="width: 16%">Status</th>
+                  <th scope="col" style="width: 22%">Started</th>
+                  <th scope="col" style="width: 10%">日志</th>
+                </tr>
+              </thead>
+              <tbody id="jobs"></tbody>
+            </table>
           </div>
         </section>
 
@@ -1794,6 +1804,12 @@ cm local-agent start</pre>
     }
 
     function showAuth() {
+      $("jobsLogPanel").classList.add("hidden");
+      $("jobsLogTitle").textContent = "";
+      $("jobsLogOutput").textContent = "";
+      $("jobsStatus").classList.add("hidden");
+      $("jobsStatus").textContent = "";
+      $("jobs").replaceChildren();
       void refreshMacCosts();
       stopProfileRefresh();
       const setupRequired = !!state.auth?.setup_required;
@@ -2242,13 +2258,16 @@ cm local-agent start</pre>
           + (record.attempted_at ? '（' + escapeHTML(formatBeijingTime(new Date(record.attempted_at))) + ' 北京时间）' : '')
           + '：' + escapeHTML(record.error) + '</p>' : ''}
         ${canViewPrice && snapshot?.pricing_error ? '<p class="alert alert-warning m-3 mb-0" role="alert">主机报价同步失败：' + escapeHTML(snapshot.pricing_error) + '</p>' : ''}
-        ${hosts ? `<div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="Dedicated Host 机型">
-          <table class="table table-sm table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th scope="col">机型</th><th scope="col">架构</th><th scope="col">最低 macOS 版本</th><th scope="col">可用区</th>${canViewPrice ? '<th scope="col">按需 USD/小时</th>' : ""}</tr></thead>
-            <tbody>${hosts}</tbody>
-          </table>
-        </div>` : ""}
-        ${rows ? `<details class="cm-catalog-images"${openImages ? " open" : ""}>
+        ${hosts ? `<details class="cm-catalog-disclosure">
+          <summary class="px-3 py-3 fw-semibold">Dedicated Host 机型 <span class="badge text-bg-light ms-1">${hostRows.length}</span></summary>
+          <div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="Dedicated Host 机型">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light"><tr><th scope="col">机型</th><th scope="col">架构</th><th scope="col">最低 macOS 版本</th><th scope="col">可用区</th>${canViewPrice ? '<th scope="col">按需 USD/小时</th>' : ""}</tr></thead>
+              <tbody>${hosts}</tbody>
+            </table>
+          </div>
+        </details>` : ""}
+        ${rows ? `<details class="cm-catalog-disclosure"${openImages ? " open" : ""}>
           <summary class="px-3 py-3 fw-semibold">官方 AMI <span class="badge text-bg-light ms-1">${imageRows.length}</span></summary>
           <p class="small text-body-secondary px-3 mb-2">最高兼容正式版，依据 <a href="https://developer.apple.com/xcode/system-requirements/" target="_blank" rel="noopener noreferrer">Apple 系统要求</a>（2026-12-18 核对）。</p>
           <div class="table-responsive cm-catalog-table" tabindex="0" role="region" aria-label="官方 Mac AMI">
@@ -2319,14 +2338,13 @@ cm local-agent start</pre>
         const summary = effectiveState === "releasing" ? "正在释放" : profileStatusSummary(status, p.name);
         const summaryClass = effectiveState === "releasing" ? "wait" : (status?.ready ? "ready" : statusClass(status?.decision));
         return "<tr class=\"profile-home-row " + (p.name === state.selected ? "selected" : "") + "\" data-workbench=\"" + escapeAttr(p.name) + "\" tabindex=\"0\" role=\"link\" aria-label=\"进入 " + escapeAttr(p.name) + " 工作台\">" +
-          "<td data-label=\"Profile\"><div class=\"name\">" + escapeHTML(p.name) + "</div></td>" +
-          "<td data-label=\"Apple\">" + escapeHTML(p.apple_email || "-") + "</td>" +
+          "<td data-label=\"Apple\" class=\"fw-bold text-break\">" + escapeHTML(p.apple_email || "-") + "</td>" +
           "<td data-label=\"负责人\">" + escapeHTML(ownerNames(p).join(", ") || "-") + "</td>" +
           "<td data-label=\"Region\">" + escapeHTML(p.region || "-") + "</td>" +
           "<td data-label=\"状态\"><span class=\"profile-status-summary " + summaryClass + "\">" + escapeHTML(summary) + "</span></td>" +
           "<td data-label=\"操作\"><button type=\"button\" class=\"profile-workbench-entry\" data-workbench-entry=\"" + escapeAttr(p.name) + "\"><span class=\"action-icon\" aria-hidden=\"true\">→</span><span class=\"desktop-entry-label\">进入工作台</span><span class=\"mobile-entry-label\">管理</span></button></td>" +
         "</tr>";
-      }).join("") : (hasProfiles ? "<tr><td colspan=\"6\" class=\"muted\">没有匹配的 Profile。</td></tr>" : "");
+      }).join("") : (hasProfiles ? "<tr><td colspan=\"5\" class=\"muted\">没有匹配的 Profile。</td></tr>" : "");
       document.querySelectorAll("[data-workbench-entry]").forEach((button) => {
         button.addEventListener("click", () => {
           openProfileWorkbench(button.getAttribute("data-workbench-entry"));
@@ -5458,7 +5476,7 @@ cm local-agent start</pre>
         "</tr>"
       ).join("") : "<tr><td colspan=\"5\" class=\"muted\">暂无后台任务</td></tr>";
       document.querySelectorAll("[data-job-log]").forEach((button) => {
-        button.addEventListener("click", () => loadJobLog(button.getAttribute("data-job-log")));
+        button.addEventListener("click", () => loadJobLog(button.getAttribute("data-job-log"), true));
       });
       if (jobPollingNeeded()) {
         scheduleJobRefresh();
@@ -5485,20 +5503,31 @@ cm local-agent start</pre>
       }, 10000);
     }
 
-    async function loadJobLog(id) {
+    async function loadJobLog(id, inJobsView = false) {
       if (!id) return;
+      const writeLog = inJobsView
+        ? (text) => { $("jobsLogOutput").textContent = text; }
+        : setOutput;
+      if (inJobsView) {
+        $("jobsLogTitle").textContent = id;
+        writeLog("正在读取任务日志…");
+        $("jobsLogPanel").classList.remove("hidden");
+      }
       setBusy(true, "正在读取任务日志...");
       setStatus("读取任务日志...");
       try {
         const body = await api("/api/job/log?id=" + encodeURIComponent(id));
-        setOutput(body.output || "");
+        writeLog(body.output || (inJobsView ? "暂无日志" : ""));
         setStatus("任务日志已加载");
       } catch (err) {
-        setOutput(String(err.message || err));
+        writeLog(String(err.message || err));
         setStatus("任务日志读取失败");
       } finally {
         setBusy(false);
         renderSelected();
+        if (inJobsView && state.view === "jobsView" && !$("jobsLogPanel").classList.contains("hidden")) {
+          $("jobsLogOutput").focus();
+        }
       }
     }
 
@@ -5675,7 +5704,21 @@ cm local-agent start</pre>
       state.eventCursor = "";
       loadEvents(true, false);
     });
-    $("refreshJobs").addEventListener("click", loadJobs);
+    $("refreshJobs").addEventListener("click", async () => {
+      $("jobsStatus").classList.remove("hidden");
+      $("jobsStatus").textContent = "正在刷新任务…";
+      try {
+        await loadJobs();
+        $("jobsStatus").textContent = "";
+        $("jobsStatus").classList.add("hidden");
+      } catch (err) {
+        $("jobsStatus").textContent = "任务刷新失败：" + sanitizedOperationMessage(err);
+      }
+    });
+    $("closeJobsLog").addEventListener("click", () => {
+      $("jobsLogPanel").classList.add("hidden");
+      $("refreshJobs").focus();
+    });
     $("search").addEventListener("input", renderProfiles);
     $("statusFilter").addEventListener("change", renderProfiles);
     $("statusBtn").addEventListener("click", guardWorkbenchAction("statusBtn", handleWorkbenchStatusAction));

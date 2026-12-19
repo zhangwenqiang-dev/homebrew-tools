@@ -399,16 +399,6 @@ summary:focus-visible,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.technical-jobs-head {
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
-}
-
 .empty-state {
   display: grid;
   justify-items: start;
@@ -484,28 +474,26 @@ summary:focus-visible,
   }
 
   #profilesView .profile-home-row > td:nth-child(2),
-  #profilesView .profile-home-row > td:nth-child(3),
-  #profilesView .profile-home-row > td:nth-child(4) {
+  #profilesView .profile-home-row > td:nth-child(3) {
     grid-column: 1;
     color: var(--muted);
     font-size: 12px;
   }
 
   #profilesView .profile-home-row > td:nth-child(2)::before,
-  #profilesView .profile-home-row > td:nth-child(3)::before,
-  #profilesView .profile-home-row > td:nth-child(4)::before {
+  #profilesView .profile-home-row > td:nth-child(3)::before {
     display: inline;
     margin-right: 6px;
     font-size: 11px;
   }
 
-  #profilesView .profile-home-row > td:nth-child(5) {
+  #profilesView .profile-home-row > td:nth-child(4) {
     grid-column: 1;
   }
 
   #profilesView .profile-home-row > td:last-child {
     grid-column: 2;
-    grid-row: 1 / span 5;
+    grid-row: 1 / span 4;
     align-self: center;
     justify-self: end;
   }

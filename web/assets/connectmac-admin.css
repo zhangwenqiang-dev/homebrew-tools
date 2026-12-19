@@ -360,16 +360,16 @@ body { background: var(--bg); }
   overflow: hidden;
 }
 
-.cm-catalog-images {
+.cm-catalog-disclosure {
   border-top: var(--bs-border-width) solid var(--bs-border-color);
 }
 
-.cm-catalog-images summary {
+.cm-catalog-disclosure summary {
   cursor: pointer;
   color: var(--bs-primary-text-emphasis);
 }
 
-.cm-catalog-images summary:hover {
+.cm-catalog-disclosure summary:hover {
   background-color: var(--bs-tertiary-bg);
 }
 
@@ -378,7 +378,7 @@ body { background: var(--bg); }
   overscroll-behavior-inline: contain;
 }
 
-.cm-catalog-images .cm-catalog-table {
+.cm-catalog-disclosure .cm-catalog-table {
   max-height: 28rem;
 }
 
