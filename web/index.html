@@ -805,6 +805,7 @@ cm local-agent start</pre>
           <div id="profileEmptyState" class="empty-state hidden">
             当前账号没有可用 Profile
           </div>
+          <nav id="homePagination" class="hidden border-top px-3 py-2" aria-label="首页设备分页"></nav>
         </section>
 
         <section id="operationsView" class="view hidden workbench cm-admin-view">
@@ -944,6 +945,7 @@ cm local-agent start</pre>
               <tbody id="jobs"></tbody>
             </table>
           </div>
+          <nav id="jobsPagination" class="hidden border-top px-3 py-2" aria-label="后台任务分页"></nav>
         </section>
 
         <section id="syncView" class="view hidden card shadow-sm cm-admin-view">
@@ -1093,6 +1095,7 @@ cm local-agent start</pre>
             <strong>尚未添加成员</strong>
             <button id="emptyAddMemberBtn" class="primary admin-only btn btn-sm btn-primary">添加</button>
           </div>
+          <nav id="membersPagination" class="hidden border-top px-3 py-2" aria-label="用户管理分页"></nav>
         </section>
 
         <section id="macCatalogView" class="view hidden card shadow-sm cm-admin-view">
@@ -1126,6 +1129,7 @@ cm local-agent start</pre>
               <button id="emptyAddProfileBtn" class="primary btn btn-sm btn-primary">添加</button>
             </div>
           </div>
+          <nav id="managedProfilesPagination" class="hidden border-top px-3 py-2" aria-label="Profiles 分页"></nav>
         </section>
         <div id="managementSuccessStatus" class="visually-hidden" role="status" aria-live="polite"></div>
       </main>
@@ -1807,6 +1811,7 @@ cm local-agent start</pre>
     }
 
     function showAuth() {
+      for (const id of Object.keys(listPages)) delete listPages[id];
       bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
       $("jobsLogTitle").textContent = "任务日志";
       $("jobsLogStatus").textContent = "";
@@ -2327,10 +2332,52 @@ cm local-agent start</pre>
       renderSelected();
     }
 
+    const listPages = {};
+    const listPageSize = 10;
+
+    function paginateList(items, paginationID, render) {
+      const pages = Math.max(1, Math.ceil(items.length / listPageSize));
+      const page = Math.min(listPages[paginationID] || 1, pages);
+      listPages[paginationID] = page;
+      const start = (page - 1) * listPageSize;
+      const end = Math.min(start + listPageSize, items.length);
+      const nav = $(paginationID);
+      nav.classList.toggle("hidden", pages <= 1);
+      const signature = [page, pages, items.length].join(":");
+      if (pages > 1 && nav.dataset.pagination !== signature) {
+        const button = (target, label, accessibleLabel, disabled = false) => {
+          const current = target === page && !disabled;
+          return `<li class="page-item${current ? " active" : ""}${disabled ? " disabled" : ""}">
+            <button type="button" class="page-link" data-page="${target}" aria-label="${accessibleLabel}"${current ? ' aria-current="page"' : ""}${disabled ? " disabled" : ""}>${label}</button>
+          </li>`;
+        };
+        const first = Math.max(1, Math.min(page - 1, pages - 2));
+        const numbers = Array.from({ length: Math.min(3, pages) }, (_, index) => first + index);
+        nav.innerHTML = `<div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+          <span class="small text-body-secondary" role="status">第 ${start + 1}–${end} 条，共 ${items.length} 条</span>
+          <ul class="pagination pagination-sm mb-0">
+            ${button(page - 1, "‹", "上一页", page === 1)}
+            ${numbers.map((number) => button(number, number, "第 " + number + " 页")).join("")}
+            ${button(page + 1, "›", "下一页", page === pages)}
+          </ul>
+        </div>`;
+        nav.dataset.pagination = signature;
+        nav.onclick = (event) => {
+          const target = event.target.closest("button[data-page]");
+          if (!target || target.disabled || Number(target.dataset.page) === page) return;
+          listPages[paginationID] = Number(target.dataset.page);
+          render();
+          nav.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+        };
+      }
+      return items.slice(start, end);
+    }
+
     function renderProfiles() {
-      const rows = filteredProfiles();
+      const matches = filteredProfiles();
+      const rows = paginateList(matches, "homePagination", renderProfiles);
       const hasProfiles = state.profiles.length > 0;
-      $("profileCount").textContent = `${rows.length}/${state.profiles.length}`;
+      $("profileCount").textContent = `${matches.length}/${state.profiles.length}`;
       $("profileEmptyState").classList.toggle("hidden", hasProfiles);
       document.querySelector(".profile-table-scroll").classList.toggle("hidden", !hasProfiles);
       $("profiles").innerHTML = rows.length ? rows.map((p) => {
@@ -2374,7 +2421,8 @@ cm local-agent start</pre>
       const hasMembers = state.members.length > 0;
       $("memberEmptyState").classList.toggle("hidden", hasMembers);
       document.querySelector(".member-table-scroll").classList.toggle("hidden", !hasMembers);
-      $("members").innerHTML = state.members.length ? state.members.map((member) => {
+      const rows = paginateList(state.members, "membersPagination", renderMembers);
+      $("members").innerHTML = rows.map((member) => {
         const enabledText = member.enabled ? "启用" : "停用";
         const enabledClass = member.enabled ? "ready" : "stopped";
         const actions = isAdmin() ? "<div class=\"row-actions d-flex flex-wrap gap-3\">" +
@@ -2390,7 +2438,7 @@ cm local-agent start</pre>
           "<td data-label=\"状态\"><span class=\"badge " + enabledClass + "\">" + enabledText + "</span></td>" +
           "<td data-label=\"操作\">" + actions + "</td>" +
         "</tr>";
-      }).join("") : "";
+      }).join("");
       document.querySelectorAll("[data-member-toggle]").forEach((button) => {
         button.addEventListener("click", () => toggleMember(button.getAttribute("data-member-toggle"), button.getAttribute("data-enabled") === "true"));
       });
@@ -2417,7 +2465,8 @@ cm local-agent start</pre>
       const hasProfiles = state.managedProfiles.length > 0;
       $("managedProfileEmptyState").classList.toggle("hidden", hasProfiles);
       $("managedProfiles").classList.toggle("hidden", !hasProfiles);
-      $("managedProfiles").innerHTML = state.managedProfiles.length ? state.managedProfiles.map((profile) => {
+      const rows = paginateList(state.managedProfiles, "managedProfilesPagination", renderManagedProfiles);
+      $("managedProfiles").innerHTML = rows.map((profile) => {
         const grantedCount = (profile.members || []).length;
         const statusLabel = profile.enabled ? "正常" : "停用";
         const statusClass = profile.enabled ? "ready" : "stopped";
@@ -2427,7 +2476,7 @@ cm local-agent start</pre>
           "<div class=\"profile-admin-meta profile-card-value\"><span>" + escapeHTML([profile.region, profile.aws_profile, profile.host].filter(Boolean).join(" · ") || "-") + "</span><span>已分配成员：" + grantedCount + "</span></div>" +
           "<div class=\"row-actions d-flex flex-wrap gap-3\"><button class=\"btn btn-sm btn-outline-secondary\" data-profile-status=\"" + escapeAttr(profile.name) + "\" data-enabled=\"" + String(nextEnabled) + "\">" + (profile.enabled ? "停用" : "恢复正常") + "</button><button class=\"btn btn-sm btn-outline-secondary\" data-profile-edit=\"" + escapeAttr(profile.name) + "\">编辑</button><button class=\"danger btn btn-sm btn-outline-danger\" data-profile-delete=\"" + escapeAttr(profile.name) + "\">删除</button></div>" +
         "</div>";
-      }).join("") : "";
+      }).join("");
       document.querySelectorAll("[data-profile-status]").forEach((button) => {
         button.addEventListener("click", () => setManagedProfileStatus(button.getAttribute("data-profile-status"), button.getAttribute("data-enabled") === "true"));
       });
@@ -5473,6 +5522,15 @@ cm local-agent start</pre>
       if (options.refreshReminders) {
         await loadReleaseReminders();
       }
+      renderJobs();
+      if (jobPollingNeeded()) {
+        scheduleJobRefresh();
+      }
+      renderSelected();
+    }
+
+    function renderJobs() {
+      const jobs = paginateList(state.jobs, "jobsPagination", renderJobs);
       $("jobs").innerHTML = jobs.length ? jobs.map((job) =>
         "<tr>" +
           "<td data-label=\"Job\">" + escapeHTML(job.id || "-") + "</td>" +
@@ -5485,10 +5543,6 @@ cm local-agent start</pre>
       document.querySelectorAll("[data-job-log]").forEach((button) => {
         button.addEventListener("click", () => loadJobsDrawerLog(button.getAttribute("data-job-log")));
       });
-      if (jobPollingNeeded()) {
-        scheduleJobRefresh();
-      }
-      renderSelected();
     }
 
     let jobRefreshTimer = null;
@@ -5735,8 +5789,13 @@ cm local-agent start</pre>
     $("jobsLogPanel").addEventListener("hide.bs.offcanvas", () => {
       jobsLogRequest++;
     });
-    $("search").addEventListener("input", renderProfiles);
-    $("statusFilter").addEventListener("change", renderProfiles);
+    function resetHomePagination() {
+      listPages.homePagination = 1;
+      renderProfiles();
+    }
+
+    $("search").addEventListener("input", resetHomePagination);
+    $("statusFilter").addEventListener("change", resetHomePagination);
     $("statusBtn").addEventListener("click", guardWorkbenchAction("statusBtn", handleWorkbenchStatusAction));
     $("openMacBtn").addEventListener("click", guardWorkbenchAction("openMacBtn", () => previewAWS("open")));
     $("releaseMacBtn").addEventListener("click", guardWorkbenchAction("releaseMacBtn", () => previewAWS("destroy")));
