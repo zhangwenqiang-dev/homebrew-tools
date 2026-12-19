@@ -1376,3 +1376,49 @@ func readyWebAWSLifecycleStatus() AWSStatus {
 		ElasticIP: ElasticIP{InstanceID: "i-1"},
 	}
 }
+
+func TestWebAWSLifecycleLegacyDeferredDestroyFinalizesAfterAWSIsClean(t *testing.T) {
+	app, configPath := newWebAWSLifecycleTestApp(t)
+	job, err := app.JobManager.Create(Job{
+		Type: "aws-destroy", Profile: "xcode-vnc", AppleEmail: "user@example.com",
+		Status: JobStatusDeferred, FinishedAt: time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard := &fakeEIPGuard{state: awsEIPOccupancy{HostID: "h-old", Releasing: true}}
+	client := &fakeAWSClient{
+		host: DedicatedHostStatus{HostID: "h-old", State: "available", Tags: managedTestTags()},
+		status: AWSStatus{CallerIdentity: CallerIdentity{Account: "123456789012"},
+			ElasticIP: ElasticIP{AllocationID: "eipalloc-1"}},
+	}
+	app.AWSService.NewClient = func(context.Context, MacPlan) (AWSClient, error) { return client, nil }
+	app.AWSService.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+	app.AWSService.ReadAWSEIP = func(context.Context, awsEIPKey) (awsEIPOccupancy, error) { return guard.state, nil }
+	app.WebAWSLifecycleNotifier = func(string, ReleaseReminder, string, string) error {
+		t.Fatal("legacy release should not send a second notification")
+		return nil
+	}
+	ctx := context.Background()
+	if err := app.reconcileWebAWSLifecycles(ctx, configPath); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := app.JobManager.Load(job.ID); err != nil || got.LifecycleState != "" || !guard.state.Releasing {
+		t.Fatalf("active host must retain the release state: job=%+v occupancy=%+v err=%v", got, guard.state, err)
+	}
+	client.host.State = "released"
+	for range 2 {
+		if err := app.reconcileWebAWSLifecycles(ctx, configPath); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := app.JobManager.Load(job.ID); err != nil || got.LifecycleState != JobLifecycleFinalized ||
+		got.LifecycleFinalizedAt.IsZero() || guard.state != (awsEIPOccupancy{}) {
+		t.Fatalf("released host must finalize the job and clear occupancy: job=%+v occupancy=%+v err=%v", got, guard.state, err)
+	}
+	for _, call := range client.calls {
+		if strings.HasPrefix(call, "terminate:") || strings.HasPrefix(call, "release:") || strings.HasPrefix(call, "disassociate:") {
+			t.Fatalf("status reconciliation must not change AWS resources: %s", call)
+		}
+	}
+}

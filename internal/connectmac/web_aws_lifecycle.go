@@ -26,9 +26,7 @@ func awsLifecycleOpenReady(status AWSStatus) bool {
 }
 
 func awsLifecycleStopped(status AWSStatus) bool {
-	return len(status.Hosts) == 0 &&
-		len(status.Instances) == 0 &&
-		strings.TrimSpace(status.ElasticIP.InstanceID) == ""
+	return status.OccupancyBlock == "" && autoReleaseResourcesClean(status)
 }
 
 func (a App) reconcileWebAWSLifecycles(ctx context.Context, configPath string) error {
@@ -50,6 +48,9 @@ func (a App) reconcileWebAWSLifecycles(ctx context.Context, configPath string) e
 
 func webAWSLifecycleJobParticipates(job Job) bool {
 	if job.LifecycleState == "" {
+		return job.Type == "aws-destroy" && (job.Status == JobStatusDeferred || (job.Status == JobStatusSuccess && job.ReleaseEvidenceRecorded))
+	}
+	if job.LifecycleState == JobLifecycleSuperseded {
 		return false
 	}
 	if job.Type != "aws-open" && job.Type != "aws-destroy" {
@@ -61,10 +62,8 @@ func webAWSLifecycleJobParticipates(job Job) bool {
 	if job.LifecycleState != JobLifecycleFinalized {
 		return true
 	}
-	if !job.LifecycleNotifiedAt.IsZero() {
-		return false
-	}
-	return true
+	return job.LifecycleNotifiedAt.IsZero() &&
+		(job.Type != "aws-destroy" || job.Source == "web")
 }
 
 func (a App) reconcileWebAWSLifecycleJob(ctx context.Context, configPath string, job Job) error {
@@ -85,6 +84,13 @@ func (a App) reconcileWebAWSLifecycleJob(ctx context.Context, configPath string,
 			return err
 		}
 		if stale {
+			if current.Type == "aws-destroy" && current.Status == JobStatusDeferred && current.LifecycleState != JobLifecycleFinalized {
+				_, err := a.JobManager.Update(current.ID, func(latest Job) (Job, error) {
+					latest.LifecycleState = JobLifecycleSuperseded
+					return latest, nil
+				})
+				return err
+			}
 			return nil
 		}
 		return a.reconcileWebAWSLifecycleJobLocked(ctx, configPath, current)
@@ -154,9 +160,19 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 		return a.recordWebAWSLifecycleRetry(job.ID, fmt.Errorf("aws status failed: %w", err))
 	}
 
+	legacyDestroy := current.Type == "aws-destroy" && current.LifecycleState == ""
 	ready := job.Type == "aws-open" && awsLifecycleOpenReady(status)
 	stopped := job.Type == "aws-destroy" && awsLifecycleStopped(status)
+	if stopped {
+		stopped, err = a.reconcileReleasedMacEIP(ctx, plan)
+		if err != nil {
+			return a.recordWebAWSLifecycleRetry(job.ID, err)
+		}
+	}
 	if !ready && !stopped {
+		if legacyDestroy {
+			return nil
+		}
 		_, err := a.JobManager.Update(job.ID, func(current Job) (Job, error) {
 			if current.LifecycleState != JobLifecycleFinalized {
 				current.LifecycleState = JobLifecycleWaiting
@@ -177,7 +193,9 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 				macOSVersion = a.AWSService.readyMacOSVersion(ctx, plan, status)
 			}
 		case "aws-destroy":
-			reminder, err = a.finalizeWebAWSDestroy(profile)
+			if !legacyDestroy {
+				reminder, err = a.finalizeWebAWSDestroy(profile)
+			}
 		}
 		if err != nil {
 			return a.recordWebAWSLifecycleRetry(job.ID, err)
@@ -199,7 +217,32 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 			return err
 		}
 	}
+	if legacyDestroy {
+		return nil
+	}
 	return a.notifyFinalizedWebAWSLifecycle(current, profile, reminder)
+}
+
+// Persist the occupancy cleanup only after rechecking AWS under the same lock
+// used by allocation and release. This also reconciles the recorded host cost.
+func (a App) reconcileReleasedMacEIP(ctx context.Context, plan MacPlan) (bool, error) {
+	if a.AWSService.LockAWSEIP == nil {
+		return true, nil
+	}
+	client, err := a.AWSService.client(ctx, plan)
+	if err != nil {
+		return false, err
+	}
+	guard, err := a.AWSService.acquireMacEIP(ctx, client, plan)
+	if err != nil {
+		return false, err
+	}
+	if guard == nil {
+		return true, nil
+	}
+	defer guard.close()
+	state, status, err := reconcileMacEIP(ctx, client, plan, guard)
+	return err == nil && state == (awsEIPOccupancy{}) && awsLifecycleStopped(status), err
 }
 
 func (a App) recordWebAWSLifecycleTerminal(job Job, success bool) error {
@@ -410,7 +453,7 @@ func (a App) notifyFinalizedWebAWSLifecycle(job Job, profile Profile, reminder R
 
 func (a App) recordWebAWSLifecycleRetry(jobID string, cause error) error {
 	_, updateErr := a.JobManager.Update(jobID, func(current Job) (Job, error) {
-		if current.LifecycleState != JobLifecycleFinalized {
+		if current.LifecycleState != "" && current.LifecycleState != JobLifecycleFinalized {
 			current.LifecycleState = JobLifecycleWaiting
 		}
 		current.LifecycleError = cause.Error()

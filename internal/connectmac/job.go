@@ -37,10 +37,11 @@ const (
 type JobLifecycleState string
 
 const (
-	JobLifecyclePending   JobLifecycleState = "pending"
-	JobLifecycleWaiting   JobLifecycleState = "waiting"
-	JobLifecycleFinalized JobLifecycleState = "finalized"
-	JobLifecycleFailed    JobLifecycleState = "failed"
+	JobLifecyclePending    JobLifecycleState = "pending"
+	JobLifecycleWaiting    JobLifecycleState = "waiting"
+	JobLifecycleFinalized  JobLifecycleState = "finalized"
+	JobLifecycleFailed     JobLifecycleState = "failed"
+	JobLifecycleSuperseded JobLifecycleState = "superseded"
 )
 
 const interruptedJobError = "background process exited before recording completion"
@@ -237,6 +238,12 @@ func jobBlocksUniqueCreation(job Job) bool {
 		job.Status == JobStatusDeferred
 }
 
+// A finished first-phase destroy can be followed by another destroy. A host
+// whose release AWS already accepted only needs a status check.
+func deferredDestroyAllowsRetry(job Job) bool {
+	return job.Type == "aws-destroy" && job.Status == JobStatusDeferred && len(job.ReleasedHosts) == 0
+}
+
 func uniqueJobTypesConflict(requestedType, existingType string) bool {
 	requestedAWSLifecycle := requestedType == "aws-open" || requestedType == "aws-destroy"
 	existingAWSLifecycle := existingType == "aws-open" || existingType == "aws-destroy"
@@ -273,6 +280,7 @@ func (m JobManager) create(job Job, unique bool) (Job, error) {
 			for _, existing := range jobs {
 				if uniqueJobTypesConflict(job.Type, existing.Type) &&
 					existing.Profile == job.Profile &&
+					!(job.Type == "aws-destroy" && deferredDestroyAllowsRetry(existing)) &&
 					jobBlocksUniqueCreation(existing) {
 					return &DuplicateActiveJobError{Type: job.Type, Profile: job.Profile, Existing: existing}
 				}

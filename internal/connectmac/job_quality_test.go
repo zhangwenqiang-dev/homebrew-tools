@@ -600,7 +600,7 @@ func TestJobBlocksUniqueCreationForProcessOrLifecycleActivity(t *testing.T) {
 	}
 }
 
-func TestJobManagerDeferredWithoutLifecycleBlocksDuplicate(t *testing.T) {
+func TestJobManagerDeferredWithoutLifecycleOnlyAllowsDestroyContinuation(t *testing.T) {
 	for _, jobType := range []string{"aws-open", "aws-destroy"} {
 		t.Run(jobType, func(t *testing.T) {
 			manager := NewJobManager(filepath.Join(t.TempDir(), "jobs"))
@@ -624,12 +624,22 @@ func TestJobManagerDeferredWithoutLifecycleBlocksDuplicate(t *testing.T) {
 			if err := os.WriteFile(artifact, []byte("secret config"), 0o600); err != nil {
 				t.Fatalf("write deferred duplicate artifact: %v", err)
 			}
-			if _, err := manager.Create(Job{
+			_, err := manager.Create(Job{
 				ID:           jobType + "-deferred-duplicate",
 				Type:         jobType,
 				Profile:      "mac",
 				CleanupPaths: []string{artifact},
-			}); !IsDuplicateActiveJob(err, jobType, "mac") {
+			})
+			if jobType == "aws-destroy" {
+				if err != nil {
+					t.Fatalf("start destroy continuation: %v", err)
+				}
+				if _, err := manager.Create(Job{ID: "another-destroy", Type: jobType, Profile: "mac"}); !IsDuplicateActiveJob(err, jobType, "mac") {
+					t.Fatalf("live continuation must block another destroy: %v", err)
+				}
+				return
+			}
+			if !IsDuplicateActiveJob(err, jobType, "mac") {
 				t.Fatalf("deferred duplicate error = %v", err)
 			}
 			if _, err := os.Stat(artifact); !errors.Is(err, os.ErrNotExist) {
@@ -1077,5 +1087,20 @@ func TestTerminalDestroyChildOutcomeStopsAutoReleaseWithExactReason(t *testing.T
 	}
 	if len(*notifications) != 1 || (*notifications)[0].Kind != AutoReleaseNotificationFinalFailure {
 		t.Fatalf("notifications = %+v", *notifications)
+	}
+}
+
+func TestJobManagerDeferredDestroyWithAcceptedReleaseBlocksAnotherDestroy(t *testing.T) {
+	manager := NewJobManager(filepath.Join(t.TempDir(), "jobs"))
+	_, err := manager.Create(Job{
+		ID: "accepted-destroy", Type: "aws-destroy", Profile: "mac",
+		Status: JobStatusDeferred, ReleasedHosts: []string{"h-1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = manager.Create(Job{ID: "repeat-destroy", Type: "aws-destroy", Profile: "mac"})
+	if !IsDuplicateActiveJob(err, "aws-destroy", "mac") {
+		t.Fatalf("accepted host release should only be observed: %v", err)
 	}
 }
