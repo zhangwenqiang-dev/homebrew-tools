@@ -1631,7 +1631,7 @@ func TestWebAutoReleaseMobileAndRoleContract(t *testing.T) {
 	html := string(data)
 
 	for _, want := range []string{
-		`class="auto-release-strip"`,
+		`class="auto-release-strip workbench-side-card"`,
 		`@media (max-width: 720px)`,
 		`.auto-release-strip { align-items: stretch; flex-direction: column; }`,
 		`.auto-release-actions { width: 100%; }`,

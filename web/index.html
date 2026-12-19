@@ -6,7 +6,7 @@
   <title>ConnectMac</title>
   <link rel="icon" type="image/svg+xml" href="assets/connectmac-mark.svg">
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=3">
+  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=5">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
   <script src="/vendor/xterm/xterm.js"></script>
   <style>
@@ -828,14 +828,15 @@ cm local-agent start</pre>
           <div class="workbench-head">
             <h2 class="selected-title">
               <span id="selectedProfileName" class="selected-profile-name">未选择</span>
-              <span id="selectedAppleEmail" class="selected-apple-email">-</span>
-              <span id="selectedProfileRegion" class="selected-profile-region">Region：-</span>
+              <span class="workbench-identity">
+                <span id="selectedAppleEmail" class="selected-apple-email">-</span>
+                <span id="selectedProfileRegion" class="selected-profile-region">Region：-</span>
+              </span>
             </h2>
             <span id="workbenchStateBadge" class="badge stopped">状态未知</span>
           </div>
           <div class="workbench-grid">
             <div class="workbench-primary">
-              <div class="workbench-eyebrow">建议操作</div>
               <h2 id="workbenchRecommendation">先刷新当前 Mac 状态</h2>
               <p id="workbenchRecommendationDetail" class="workbench-recommendation-detail">状态确认后，这里会给出下一步操作建议。</p>
               <div class="workbench-actions workbench-mobile-actions" role="group" aria-label="Mac 操作">
@@ -865,29 +866,28 @@ cm local-agent start</pre>
               <p id="workbenchActionReason" class="workbench-action-reason">选择一个 profile 后开始。</p>
             </div>
 
-            <aside id="workbenchTaskPanel" class="workbench-task-panel">
-              <div class="workbench-task-head">
-                <div>
-                  <div class="workbench-eyebrow">当前任务</div>
+            <aside class="workbench-side">
+              <div id="workbenchTaskPanel" class="workbench-task-panel">
+                <div class="workbench-task-head">
                   <h2>运行进度</h2>
+                  <button id="eventsBtn" class="btn btn-sm btn-outline-secondary">事件</button>
+                  <span id="eventsBtnReason" class="visually-hidden"></span>
                 </div>
-                <button id="eventsBtn" class="btn btn-sm btn-outline-secondary">事件</button>
-                <span id="eventsBtnReason" class="visually-hidden"></span>
+                <div id="workbenchEmptyTask" class="workbench-empty-task" role="status" aria-live="polite">暂无后台任务</div>
+                <div id="workbenchActiveTask" class="workbench-active-task hidden" aria-live="polite">
+                  <strong id="workbenchTaskLabel">任务处理中</strong>
+                  <progress id="workbenchTaskProgress" aria-label="生命周期任务进行中"></progress>
+                  <span id="workbenchTaskElapsed">已运行：-</span>
+                  <span id="workbenchTaskJobID">Job ID：-</span>
+                  <span id="workbenchTaskRequestID">Request ID：-</span>
+                  <span id="workbenchTaskActor">操作人：-</span>
+                </div>
+                <div id="includeSystemEventsWrap" class="admin-only form-check form-switch">
+                  <input id="includeSystemEvents" class="form-check-input" type="checkbox">
+                  <label class="form-check-label" for="includeSystemEvents">包含系统事件</label>
+                </div>
               </div>
-              <div id="workbenchEmptyTask" class="workbench-empty-task" role="status" aria-live="polite">暂无后台任务</div>
-              <div id="workbenchActiveTask" class="workbench-active-task hidden" aria-live="polite">
-                <strong id="workbenchTaskLabel">任务处理中</strong>
-                <progress id="workbenchTaskProgress" aria-label="生命周期任务进行中"></progress>
-                <span id="workbenchTaskElapsed">已运行：-</span>
-                <span id="workbenchTaskJobID">Job ID：-</span>
-                <span id="workbenchTaskRequestID">Request ID：-</span>
-                <span id="workbenchTaskActor">操作人：-</span>
-              </div>
-              <div id="includeSystemEventsWrap" class="admin-only form-check form-switch">
-                <input id="includeSystemEvents" class="form-check-input" type="checkbox">
-                <label class="form-check-label" for="includeSystemEvents">包含系统事件</label>
-              </div>
-              <div class="auto-release-strip">
+              <div class="auto-release-strip workbench-side-card">
                 <div class="auto-release-copy">
                   <span>自动释放</span>
                   <strong id="autoReleaseSummary">-</strong>
@@ -898,14 +898,16 @@ cm local-agent start</pre>
                   <button id="autoReleaseToggleBtn" aria-pressed="false" class="btn btn-sm btn-outline-secondary">开启自动释放</button>
                 </div>
               </div>
-              <div id="macCosts" class="auto-release-strip hidden" aria-labelledby="macCostsTitle">
+              <div id="macCosts" class="auto-release-strip workbench-side-card hidden" aria-labelledby="macCostsTitle">
                 <div class="auto-release-copy w-100">
                   <strong id="macCostsTitle">主机费用估算</strong>
                   <div id="macCostsStatus" class="small text-body-secondary" role="status"></div>
                   <div id="macCostsSummary" class="hidden">
-                    <div>本次费用 <strong id="macCurrentCost">—</strong></div>
+                    <dl class="cm-cost-metrics">
+                      <div><dt>本次费用</dt><dd id="macCurrentCost">—</dd></div>
+                      <div><dt>已记录累计</dt><dd id="macTotalCost">—</dd></div>
+                    </dl>
                     <small id="macCurrentRate"></small>
-                    <div>已记录累计 <strong id="macTotalCost">—</strong></div>
                     <small>按分配时目录价与主机占用时长估算，最低按 24 小时。未扣除清理暂停计费时段。</small>
                     <details id="macCostHistory" class="mt-2">
                       <summary>费用明细</summary>

@@ -255,11 +255,11 @@ func TestWebWorkbenchStructure(t *testing.T) {
 	if !strings.Contains(css, ".view.workbench {\n  display: grid;\n}") {
 		t.Error("workbench stylesheet must isolate the inline .view display override in .view.workbench")
 	}
-	if !strings.Contains(css, ".workbench {\n  gap: 16px;\n  padding: 18px;") {
-		t.Error("base .workbench rule must own desktop gap and padding")
+	if !strings.Contains(css, ".workbench {\n  gap: 16px;\n  padding: 0;") {
+		t.Error("workbench must align to the shared content gutters")
 	}
-	if !strings.Contains(css, "@media (max-width: 820px) {\n  .workbench {\n    padding: 12px;\n  }") {
-		t.Error("mobile .workbench rule must override padding at 820px")
+	if !strings.Contains(css, "@media (max-width: 820px) {\n  .workbench-head .selected-profile-name {\n    font-size: 18px;\n  }") {
+		t.Error("narrow workbench header must use a compact profile title")
 	}
 }
 
