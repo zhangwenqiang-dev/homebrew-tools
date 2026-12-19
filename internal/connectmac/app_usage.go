@@ -86,9 +86,12 @@ func (a App) printUsage() {
 `)
 }
 func (a App) printVersion() {
-	version := a.Version
-	if version == "" {
-		version = "dev"
+	fmt.Fprintf(a.Out, "cm %s\n", a.version())
+}
+
+func (a App) version() string {
+	if a.Version == "" {
+		return "dev"
 	}
-	fmt.Fprintf(a.Out, "cm %s\n", version)
+	return a.Version
 }

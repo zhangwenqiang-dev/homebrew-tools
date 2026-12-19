@@ -34,6 +34,7 @@ type webAPIResponse struct {
 
 type webClientConfig struct {
 	UserAPI string `json:"user_api"`
+	Version string `json:"version"`
 }
 
 type webProfile struct {
@@ -875,7 +876,7 @@ func (a App) webConfigHandler(configPath string) http.HandlerFunc {
 		writeWebJSON(w, webAPIResponse{
 			OK: true,
 			Data: map[string]interface{}{
-				"config": webClientConfig{UserAPI: cfg.Server.UserAPI},
+				"config": webClientConfig{UserAPI: cfg.Server.UserAPI, Version: a.version()},
 			},
 		})
 	}

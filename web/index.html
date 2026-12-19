@@ -70,7 +70,9 @@
     }
     h1 { margin: 0; font-size: 18px; font-weight: 680; letter-spacing: 0; }
     .brand-title { display: inline-flex; align-items: center; gap: 8px; }
-    .brand-title img { display: block; }
+    .brand-title img { display: block; flex-shrink: 0; }
+    .brand-label { min-width: 0; display: grid; gap: 2px; }
+    .brand-version { font-size: 11px; font-weight: 500; letter-spacing: normal; opacity: .8; overflow-wrap: anywhere; }
     .action-icon { display: inline-block; min-width: 1em; margin-right: 4px; font-size: 15px; line-height: 1; }
     .navbar { min-height: 58px; }
     .app-layout.container-fluid { padding: 16px; }
@@ -794,8 +796,8 @@ cm local-agent start</pre>
   </div>
   <div id="appShell" class="hidden">
     <header class="navbar navbar-light border-bottom cm-header">
-      <h1 class="brand-title"><img src="assets/connectmac-mark.svg" alt="" width="28" height="28">ConnectMac</h1>
-      <div class="toolbar">
+      <h1 class="brand-title"><img src="assets/connectmac-mark.svg" alt="" width="28" height="28"><span class="brand-label">ConnectMac<small id="cmVersion" class="brand-version hidden"></small></span></h1>
+      <div class="toolbar cm-header-tools">
         <span class="local-agent-control mobile-local-hidden">
           <span id="localAgentStatus" class="local-agent-status" aria-live="polite">本机代理未启动</span>
           <button id="localAgentRepairBtn" class="local-agent-repair hidden btn btn-sm btn-outline-secondary">修复本机代理</button>
@@ -1817,6 +1819,9 @@ cm local-agent start</pre>
     async function loadClientConfig() {
       const body = await api("/api/config");
       state.clientConfig = body.data?.config || { user_api: "" };
+      const version = state.clientConfig.version || "";
+      $("cmVersion").textContent = version;
+      $("cmVersion").classList.toggle("hidden", !version);
     }
 
     async function loadAuth() {

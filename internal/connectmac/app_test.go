@@ -3944,13 +3944,15 @@ profiles:
 `)
 	var out, errOut bytes.Buffer
 	app := testApp(&out, &errOut, dir)
+	app.Version = "0.1.159"
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	rec := httptest.NewRecorder()
 	app.newWebHandler(config).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), `"user_api":"https://cm.hsgitlab.xyz"`) {
+	if !strings.Contains(rec.Body.String(), `"user_api":"https://cm.hsgitlab.xyz"`) ||
+		!strings.Contains(rec.Body.String(), `"version":"0.1.159"`) {
 		t.Fatalf("config body = %s", rec.Body.String())
 	}
 }
