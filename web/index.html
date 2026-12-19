@@ -6,7 +6,7 @@
   <title>ConnectMac</title>
   <link rel="icon" type="image/svg+xml" href="assets/connectmac-mark.svg">
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=5">
+  <link rel="stylesheet" href="assets/connectmac-workbench.css?v=6">
   <link rel="stylesheet" href="/vendor/xterm/xterm.css">
   <script src="/vendor/xterm/xterm.js"></script>
   <style>
@@ -917,46 +917,46 @@ cm local-agent start</pre>
                 </div>
               </div>
             </aside>
-          </div>
-          <details id="technicalDetails" class="technical-details">
-            <summary>技术详情</summary>
-            <div class="details">
-              <div class="metric"><span>Decision</span><strong id="decisionValue">-</strong></div>
-              <div class="metric"><span>Ready</span><strong id="readyValue">-</strong></div>
-              <div class="metric"><span>Public IP</span><strong id="ipValue">-</strong></div>
-              <div class="metric"><span>Next</span><strong id="nextValue">-</strong></div>
-              <div class="metric"><span>负责人</span><strong id="ownerValue">-</strong></div>
-              <div class="metric"><span>Host 创建</span><strong id="hostCreatedValue">-</strong></div>
-              <div class="metric"><span>提醒时间</span><strong id="reminderDueValue">-</strong></div>
-              <div class="metric"><span>提醒状态</span><strong id="reminderStatusValue">-</strong></div>
-              <div class="metric admin-only">
-                <span>确认打开负责人</span>
-                <select id="assignMemberSelect" class="inline-select form-select form-select-sm" aria-label="确认打开负责人"></select>
+            <details id="technicalDetails" class="technical-details">
+              <summary>技术详情</summary>
+              <div class="details">
+                <div class="metric"><span>Decision</span><strong id="decisionValue">-</strong></div>
+                <div class="metric"><span>Ready</span><strong id="readyValue">-</strong></div>
+                <div class="metric"><span>Public IP</span><strong id="ipValue">-</strong></div>
+                <div class="metric"><span>Next</span><strong id="nextValue">-</strong></div>
+                <div class="metric"><span>负责人</span><strong id="ownerValue">-</strong></div>
+                <div class="metric"><span>Host 创建</span><strong id="hostCreatedValue">-</strong></div>
+                <div class="metric"><span>提醒时间</span><strong id="reminderDueValue">-</strong></div>
+                <div class="metric"><span>提醒状态</span><strong id="reminderStatusValue">-</strong></div>
+                <div class="metric admin-only">
+                  <span>确认打开负责人</span>
+                  <select id="assignMemberSelect" class="inline-select form-select form-select-sm" aria-label="确认打开负责人"></select>
+                </div>
               </div>
-            </div>
-            <div id="technicalOutput" class="output hidden">
-              <div id="statusLine" class="status-line">选择一个 profile 后开始。</div>
-              <pre id="output"></pre>
-            </div>
-            <div class="technical-jobs-head">
-              <h2>后台任务</h2>
-              <button id="refreshJobs" class="btn btn-sm btn-outline-secondary">刷新任务</button>
-            </div>
-            <div class="jobs">
-              <table class="table table-hover align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th style="width: 34%">Job</th>
-                    <th style="width: 22%">Profile</th>
-                    <th style="width: 16%">Status</th>
-                    <th style="width: 18%">Started</th>
-                    <th style="width: 10%">日志</th>
-                  </tr>
-                </thead>
-                <tbody id="jobs"></tbody>
-              </table>
-            </div>
-          </details>
+              <div id="technicalOutput" class="output hidden">
+                <div id="statusLine" class="status-line">选择一个 profile 后开始。</div>
+                <pre id="output"></pre>
+              </div>
+              <div class="technical-jobs-head">
+                <h2>后台任务</h2>
+                <button id="refreshJobs" class="btn btn-sm btn-outline-secondary">刷新任务</button>
+              </div>
+              <div class="jobs">
+                <table class="table table-hover align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th style="width: 34%">Job</th>
+                      <th style="width: 22%">Profile</th>
+                      <th style="width: 16%">Status</th>
+                      <th style="width: 18%">Started</th>
+                      <th style="width: 10%">日志</th>
+                    </tr>
+                  </thead>
+                  <tbody id="jobs"></tbody>
+                </table>
+              </div>
+            </details>
+          </div>
         </section>
 
         <section id="syncView" class="view hidden card shadow-sm cm-admin-view">
@@ -2609,6 +2609,15 @@ cm local-agent start</pre>
       for (const id of ["statusBtn", "openMacBtn", "releaseMacBtn", "extendReminderBtn", "cleanupRecordsBtn", "terminalBtn", "vncBtn", "syncBtn", "eventsBtn"]) {
         setButtonVariant($(id), id === "releaseMacBtn" ? "outline-danger" : primaryButtons[model.primary] === id ? "primary" : "outline-secondary");
       }
+      const launchActions = $("openMacBtn").parentElement;
+      const connectionActions = $("terminalBtn").parentElement;
+      const managementActions = $("releaseMacBtn").parentElement;
+      if (model.primary === "connect") {
+        if (launchActions.parentElement !== managementActions) managementActions.prepend(launchActions);
+      } else if (launchActions.parentElement === managementActions) {
+        connectionActions.before(launchActions);
+      }
+
       const primaryAction = model.actions[model.primary];
       const primaryReason = primaryAction?.enabled === false ? primaryAction.reason : "";
       $("workbenchActionReason").textContent = primaryReason;
