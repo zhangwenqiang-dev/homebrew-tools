@@ -690,7 +690,7 @@ cm local-agent start</pre>
   <div id="profileFormLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="profileFormTitle">
     <div class="picker-card modal-content">
       <div class="section-head modal-header">
-        <h2 id="profileFormTitle" class="modal-title">添加</h2>
+        <h2 id="profileFormTitle" class="modal-title">添加 CM</h2>
         <button id="profileFormCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div class="profile-form-grid modal-body">
@@ -716,6 +716,9 @@ cm local-agent start</pre>
         <label>Subnet ID<input id="profileFormSubnet" list="profileAWSSubnets" placeholder="subnet-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Allocation ID<input id="profileFormEIPAllocation" placeholder="eipalloc-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Public IP<input id="profileFormEIPPublic" placeholder="54.1.2.3" class="form-control form-control-sm"></label>
+        <label id="profileFormEIPChoice" class="wide hidden">选择匹配的固定 EIP
+          <select id="profileFormEIPChoices" class="form-select form-select-sm"></select>
+        </label>
         <div class="wide d-grid gap-1">
           <label>可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="自动选择可用子网所在的可用区" class="form-control form-control-sm"></label>
           <details id="profileFormAZChoice" class="hidden rounded border px-2 py-1">
@@ -1227,7 +1230,7 @@ cm local-agent start</pre>
           <div class="section-head card-header">
             <h2>Profiles</h2>
             <div class="row-actions">
-              <button id="openProfileFormBtn" class="primary btn btn-sm btn-primary">添加</button>
+              <button id="openProfileFormBtn" class="primary btn btn-sm btn-primary">添加 CM</button>
               <button id="refreshManagedProfilesBtn" class="btn btn-sm btn-outline-secondary">刷新</button>
             </div>
           </div>
@@ -1236,7 +1239,7 @@ cm local-agent start</pre>
             <div class="profile-admin-list" id="managedProfiles"></div>
             <div id="managedProfileEmptyState" class="empty-state hidden">
               <strong>尚未添加 Profile</strong>
-              <button id="emptyAddProfileBtn" class="primary btn btn-sm btn-primary">添加</button>
+              <button id="emptyAddProfileBtn" class="primary btn btn-sm btn-primary">添加 CM</button>
             </div>
           </div>
           <nav id="managedProfilesPagination" class="hidden border-top px-3 py-2" aria-label="Profiles 分页"></nav>
@@ -2341,7 +2344,8 @@ cm local-agent start</pre>
       $("awsCenterRows").innerHTML = sources.map((source, index) =>
         '<tr><td data-label="AWS Profile" class="text-break">' + escapeHTML(source.profile || "默认凭据") +
         '</td><td data-label="Region">' + escapeHTML(source.region) + '</td><td data-label="操作">' +
-        '<div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" data-aws-edit="' + index + '">编辑</button>' +
+        '<div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-outline-primary" data-aws-add-profile="' + index + '">添加 CM</button>' +
+        '<button type="button" class="btn btn-sm btn-outline-secondary" data-aws-edit="' + index + '">编辑</button>' +
         '<button type="button" class="btn btn-sm btn-outline-danger" data-aws-delete="' + index + '">删除</button></div></td></tr>').join("") ||
         '<tr><td colspan="3" class="text-body-secondary">暂无 AWS Profile 和 Region 配置。</td></tr>';
       if (!$("profileFormLayer").classList.contains("hidden")) renderProfileFormChoices();
@@ -5552,7 +5556,21 @@ cm local-agent start</pre>
       status.classList.toggle("hidden", !message);
     }
 
+    function renderProfileEIPChoices(choices = []) {
+      const select = $("profileFormEIPChoices");
+      $("profileFormEIPChoice").classList.toggle("hidden", choices.length < 2);
+      select.replaceChildren(new Option("请选择固定 EIP", ""));
+      if (choices.length < 2) return;
+      for (const choice of choices) {
+        const option = new Option(choice.public_ip + " · " + choice.allocation_id, choice.allocation_id);
+        option.dataset.publicIp = choice.public_ip;
+        select.add(option);
+      }
+      select.value = $("profileFormEIPAllocation").value.trim();
+    }
+
     function updateAutomaticEIP() {
+      renderProfileEIPChoices();
       for (const [id, value] of Object.entries(autoFilledEIP)) {
         if ($(id).value === value) $(id).value = "";
       }
@@ -5564,6 +5582,7 @@ cm local-agent start</pre>
 
     async function lookupProfileDefaults() {
       stopProfileDefaultsLookup();
+      renderProfileEIPChoices();
       const {profile, region} = profileFormScope;
       if (!region) {
         profileDefaultsStatus("");
@@ -5603,6 +5622,8 @@ cm local-agent start</pre>
           }
         }
         const eip = defaults.eip;
+        const choices = defaults.eip_choices || [];
+        renderProfileEIPChoices(choices);
         const allocation = $("profileFormEIPAllocation").value.trim();
         const address = $("profileFormEIPPublic").value.trim();
         if (eip && (!allocation || allocation === eip.allocation_id) && (!address || address === eip.public_ip)) {
@@ -5613,8 +5634,9 @@ cm local-agent start</pre>
             }
           }
         }
-        profileDefaultsStatus(data?.incomplete ? "部分 AWS 配置无法核对，未核对的字段请手工填写。"
-          : apple && !eip && (!allocation || !address) ? "未找到唯一匹配的固定 EIP，请核对 Apple 邮箱或手工填写。" : "");
+        profileDefaultsStatus(choices.length > 1 ? "找到多个固定 EIP，请选择要绑定的地址。"
+          : data?.incomplete ? "部分 AWS 配置无法核对，未核对的字段请手工填写。"
+          : apple && !eip && (!allocation || !address) ? "未找到匹配的固定 EIP，请核对 Apple 邮箱或手工填写。" : "");
       } catch {
         if (!request.signal.aborted) profileDefaultsStatus("无法核对 AWS 默认配置，可手工填写。");
       } finally {
@@ -5711,13 +5733,15 @@ cm local-agent start</pre>
       void lookupProfileDefaults();
     }
 
-    function openProfileForm(profile = null) {
+    function openProfileForm(profile = null, source = null) {
+      if (!isAdmin() || state.busy) return;
       state.editingManagedProfile = profile ? {id: profile.id || "", name: profile.name} : null;
-      $("profileFormTitle").textContent = profile ? "编辑" : "添加";
+      $("profileFormTitle").textContent = profile ? "编辑" : "添加 CM";
       resetProfileForm();
       $("profileFormSaveError").classList.add("hidden");
       $("profileFormAWSSource").required = !profile;
       if (profile) fillProfileForm(profile);
+      else if (source) profileFormScope = {...source};
       updateProfileResourceName();
       $("profileFormScopeNotice").classList.add("hidden");
       profileCatalogLoadError = false;
@@ -5914,6 +5938,10 @@ cm local-agent start</pre>
       saveError.classList.add("hidden");
       if (!profileFormAppleEmail() || !$("profileFormName").value.trim()) {
         return focusInvalidField($("profileFormAppleEmail"), "请输入有效的 Apple 邮箱");
+      }
+      const eipChoice = $("profileFormEIPChoices");
+      if (!state.editingManagedProfile && !$("profileFormEIPChoice").classList.contains("hidden") && !eipChoice.value) {
+        return focusInvalidField(eipChoice, "请选择要绑定的固定 EIP");
       }
       let profileYAML = "";
       try {
@@ -6313,6 +6341,12 @@ cm local-agent start</pre>
       updateProfileResourceName();
       updateAutomaticEIP();
     });
+    $("profileFormEIPChoices").addEventListener("change", (event) => {
+      const choice = event.target.selectedOptions[0];
+      if (!choice?.value) return;
+      autoFilledEIP = {profileFormEIPAllocation: choice.value, profileFormEIPPublic: choice.dataset.publicIp};
+      for (const [id, value] of Object.entries(autoFilledEIP)) $(id).value = value;
+    });
     $("profileFormResourceName").addEventListener("input", () => { generatedProfileResourceName = ""; });
     for (const id of ["profileFormEIPAllocation", "profileFormEIPPublic"]) {
       $(id).addEventListener("input", () => { delete autoFilledEIP[id]; });
@@ -6325,10 +6359,13 @@ cm local-agent start</pre>
       if (event.target === $("awsCenterEditor")) closeAWSCenterEditor();
     });
     $("awsCenterRows").addEventListener("click", (event) => {
+      const add = event.target.closest("[data-aws-add-profile]");
       const edit = event.target.closest("[data-aws-edit]");
       const remove = event.target.closest("[data-aws-delete]");
-      const source = awsCenterSources[edit?.dataset.awsEdit ?? remove?.dataset.awsDelete];
-      if (source) openAWSCenterEditor(edit ? "edit" : "delete", source);
+      const source = awsCenterSources[add?.dataset.awsAddProfile ?? edit?.dataset.awsEdit ?? remove?.dataset.awsDelete];
+      if (!source) return;
+      if (add) openProfileForm(null, source);
+      else openAWSCenterEditor(edit ? "edit" : "delete", source);
     });
     $("profileFormCloseBtn").addEventListener("click", closeProfileForm);
     $("profileFormLayer").addEventListener("click", (event) => {

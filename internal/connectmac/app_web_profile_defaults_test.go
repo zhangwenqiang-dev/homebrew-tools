@@ -42,6 +42,8 @@ func TestProfileFormDefaultsRequireUniqueVerifiedMatches(t *testing.T) {
 		AllocationId: aws.String("eipalloc-1"), PublicIp: aws.String("192.0.2.1"),
 		Tags: []ec2types.Tag{{Key: aws.String("Apple"), Value: aws.String(email)}},
 	}
+	second := address
+	second.AllocationId, second.PublicIp = aws.String("eipalloc-2"), aws.String("192.0.2.2")
 	reference := AWSConfig{KeyName: "key-a", SecurityGroupID: "sg-a", SubnetsByAZ: map[string]string{"usw2-az1": "subnet-a"}}
 	other := AWSConfig{KeyName: "key-b", SecurityGroupID: "sg-b", SubnetID: "subnet-b"}
 	for _, tc := range []struct {
@@ -52,7 +54,7 @@ func TestProfileFormDefaultsRequireUniqueVerifiedMatches(t *testing.T) {
 		key, net, eip bool
 	}{
 		{"unique", []AWSConfig{reference, reference}, []ec2types.Address{address}, "vpc-default", true, true, true},
-		{"ambiguous", []AWSConfig{reference, other}, []ec2types.Address{address, address}, "vpc-default", false, false, false},
+		{"ambiguous", []AWSConfig{reference, other}, []ec2types.Address{address, second}, "vpc-default", false, false, false},
 		{"different VPC", []AWSConfig{reference}, []ec2types.Address{address}, "vpc-other", true, false, true},
 		{"missing owner tag", []AWSConfig{reference}, []ec2types.Address{{AllocationId: address.AllocationId, PublicIp: address.PublicIp}}, "vpc-default", true, true, false},
 	} {
@@ -61,6 +63,9 @@ func TestProfileFormDefaultsRequireUniqueVerifiedMatches(t *testing.T) {
 			defaults, incomplete := lookupProfileFormDefaults(context.Background(), client, tc.refs, email)
 			if incomplete || (defaults.KeyName != "") != tc.key || (defaults.Network != nil) != tc.net || (defaults.EIP != nil) != tc.eip {
 				t.Fatalf("defaults = %+v, incomplete = %v", defaults, incomplete)
+			}
+			if tc.name == "ambiguous" && (len(defaults.EIPChoices) != 2 || defaults.EIPChoices[1].AllocationID != "eipalloc-2") {
+				t.Fatalf("expected two distinct EIP choices: %+v", defaults.EIPChoices)
 			}
 			if tc.eip && (defaults.EIP.AllocationID != "eipalloc-1" || defaults.EIP.PublicIP != "192.0.2.1") {
 				t.Fatalf("EIP = %+v", defaults.EIP)

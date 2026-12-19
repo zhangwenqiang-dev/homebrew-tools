@@ -26,9 +26,10 @@ type profileEIPDefault struct {
 }
 
 type profileFormDefaults struct {
-	KeyName string                 `json:"key_name,omitempty"`
-	Network *profileNetworkDefault `json:"network,omitempty"`
-	EIP     *profileEIPDefault     `json:"eip,omitempty"`
+	KeyName    string                 `json:"key_name,omitempty"`
+	Network    *profileNetworkDefault `json:"network,omitempty"`
+	EIP        *profileEIPDefault     `json:"eip,omitempty"`
+	EIPChoices []profileEIPDefault    `json:"eip_choices,omitempty"`
 }
 
 type profileDefaultsEC2 interface {
@@ -128,11 +129,18 @@ func lookupProfileFormDefaults(ctx context.Context, client profileDefaultsEC2, r
 			{Name: aws.String("tag:Apple"), Values: []string{email}},
 		}})
 		incomplete = incomplete || err != nil
-		if err == nil && len(addresses.Addresses) == 1 {
-			address := addresses.Addresses[0]
-			if aws.ToString(address.AllocationId) != "" && aws.ToString(address.PublicIp) != "" &&
-				hasTag(fromEC2Tags(address.Tags), "Apple", email) {
-				result.EIP = &profileEIPDefault{AllocationID: aws.ToString(address.AllocationId), PublicIP: aws.ToString(address.PublicIp)}
+		if err == nil {
+			seen := make(map[string]bool)
+			for _, address := range addresses.Addresses {
+				id, ip := aws.ToString(address.AllocationId), aws.ToString(address.PublicIp)
+				if id == "" || ip == "" || seen[id] || !hasTag(fromEC2Tags(address.Tags), "Apple", email) {
+					continue
+				}
+				seen[id] = true
+				result.EIPChoices = append(result.EIPChoices, profileEIPDefault{AllocationID: id, PublicIP: ip})
+			}
+			if len(result.EIPChoices) == 1 {
+				result.EIP = &result.EIPChoices[0]
 			}
 		}
 	}
