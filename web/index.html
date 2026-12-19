@@ -488,53 +488,15 @@
       .auto-release-actions button { width: 100%; }
       .profile-form-grid, .settings-form, .account-form { grid-template-columns: 1fr; }
     }
-    /* Bootstrap 5.3 visual layer: keep the existing behavior, sharpen the workspace hierarchy. */
-    body { background: #eef2f7; }
-    header.navbar { min-height: 66px; padding: 12px 22px; border-bottom-color: #dfe5ee; box-shadow: 0 2px 12px rgba(16, 24, 40, .06) !important; }
-    .brand-title { font-size: 20px; letter-spacing: -.02em; }
-    .brand-title img { width: 32px; height: 32px; }
-    .app-layout.container-fluid { gap: 18px; padding: 20px; }
-    .sidebar.nav { flex: 0 0 208px; width: 208px; align-content: start; gap: 8px; padding: 10px; border: 1px solid #dfe5ee; border-radius: 12px; background: #fff; box-shadow: 0 4px 16px rgba(16, 24, 40, .05); }
-    .nav-btn { min-height: 40px; border-color: transparent; border-radius: 8px; }
-    .nav-btn:hover { background: #f1f5ff; border-color: #d9e4ff; }
-    .nav-btn.active { background: #e8f0ff; border-color: #bcd1ff; color: #1957d2; }
-    main { min-width: 0; }
-    section.card { border-color: #dfe5ee; border-radius: 12px; box-shadow: 0 5px 18px rgba(16, 24, 40, .06) !important; }
-    .section-head.card-header { min-height: 58px; padding: 12px 18px; border-bottom-color: #e7ebf2; }
-    .section-head h2 { font-size: 15px; }
-    .toolbar { gap: 10px; }
-    input, select, button { border-radius: 8px; }
-    input:focus, select:focus { border-color: #86aefb; box-shadow: 0 0 0 3px rgba(36, 107, 254, .12); }
-    button { transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease, transform .15s ease; }
-    button:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(16, 24, 40, .10); transform: translateY(-1px); }
-    button.primary:not(.btn) { background: #246bfe; border-color: #246bfe; box-shadow: 0 3px 8px rgba(36, 107, 254, .20); }
-    button.danger:not(.btn) { background: #fff1f0; border-color: #f6b9b5; }
-    table { background: #fff; }
-    th { padding: 12px 14px; background: #f8fafc; color: #526174; border-bottom-color: #dfe5ee; }
-    td { padding: 13px 14px; }
-    tbody tr { transition: background-color .15s ease; }
-    tbody tr:hover { background: #f8fbff; }
-    tr.selected { background: #edf4ff; box-shadow: inset 3px 0 0 #246bfe; }
     .row-actions { gap: 8px; }
     @media (min-width: 981px) {
       #profilesView .row-actions { flex-wrap: nowrap; }
     }
-    .pill, .badge { border: 1px solid #dfe5ee; }
-    .metric { border-radius: 10px; border-color: #dfe5ee; background: #f8fafc; }
-    .details { gap: 12px; padding: 18px; }
-    .output { margin: 0 18px 18px; border-radius: 10px; }
-    .auth-card { border: 1px solid #dfe5ee; border-radius: 14px; padding: 24px; }
     @media (max-width: 980px) {
-      .sidebar.nav { flex-basis: auto; width: 100%; flex-direction: row; overflow-x: auto; }
-      .sidebar .nav-btn {
-        flex: 1 0 130px;
-        justify-content: center;
-        text-align: center;
-      }
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=2">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=4">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -797,7 +759,10 @@ cm local-agent start</pre>
   <div id="appShell" class="hidden">
     <header class="navbar navbar-light border-bottom cm-header">
       <h1 class="brand-title"><img src="assets/connectmac-mark.svg" alt="" width="28" height="28"><span class="brand-label">ConnectMac<small id="cmVersion" class="brand-version hidden"></small></span></h1>
-      <div class="toolbar cm-header-tools">
+      <button class="navbar-toggler cm-header-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cmHeaderTools" aria-controls="cmHeaderTools" aria-expanded="false" aria-label="账号与刷新操作">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div id="cmHeaderTools" class="toolbar collapse cm-header-tools">
         <span class="local-agent-control mobile-local-hidden">
           <span id="localAgentStatus" class="local-agent-status" aria-live="polite">本机代理未启动</span>
           <button id="localAgentRepairBtn" class="local-agent-repair hidden btn btn-sm btn-outline-secondary">修复本机代理</button>
@@ -812,7 +777,7 @@ cm local-agent start</pre>
       </div>
     </header>
     <div class="app-layout container-fluid">
-      <nav class="sidebar nav nav-pills flex-column cm-admin-nav" aria-label="管理页面导航">
+      <nav class="sidebar nav nav-pills cm-admin-nav" aria-label="管理页面导航">
         <button class="nav-btn active nav-link" data-view="profilesView">首页</button>
         <button class="nav-btn admin-only nav-link" data-view="profilesAdminView">Profiles</button>
         <button class="nav-btn admin-only nav-link" data-view="macCatalogView">Mac 镜像目录</button>
@@ -1116,7 +1081,7 @@ cm local-agent start</pre>
 
         <section id="userManagementView" class="view hidden card shadow-sm cm-admin-view">
           <div class="section-head card-header">
-            <h2>Members</h2>
+            <h2>用户管理</h2>
             <div class="row-actions">
               <button id="openMemberFormBtn" class="primary admin-only btn btn-sm btn-primary">添加</button>
               <button id="refreshMembers" class="btn btn-sm btn-outline-secondary">刷新</button>
@@ -1910,13 +1875,15 @@ cm local-agent start</pre>
         clearSyncProfileState(state.selected);
       }
       state.view = viewID;
+      const workbenchView = ["operationsView", "syncView", "terminalView"].includes(viewID);
+      const navigationView = workbenchView ? "profilesView" : viewID;
       document.querySelectorAll(".view").forEach((el) => {
         el.classList.toggle("hidden", el.id !== viewID);
       });
       document.querySelectorAll("[data-view]").forEach((button) => {
         const target = button.getAttribute("data-view");
-        button.classList.toggle("active", target === viewID);
-        if (target === viewID) button.setAttribute("aria-current", "page");
+        button.classList.toggle("active", target === navigationView);
+        if (target === navigationView) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
       });
       renderSelected();
@@ -2446,8 +2413,7 @@ cm local-agent start</pre>
         const nextEnabled = !profile.enabled;
         return "<div class=\"profile-admin-item\">" +
           "<div class=\"profile-card-value\"><div class=\"name\">" + escapeHTML(profile.name) + " <span class=\"badge " + statusClass + "\">" + statusLabel + "</span></div><div class=\"muted\">" + escapeHTML(profile.apple_email || profile.description || "-") + "</div></div>" +
-          "<div class=\"muted profile-card-value\">" + escapeHTML([profile.region, profile.aws_profile, profile.host].filter(Boolean).join(" · ") || "-") + "</div>" +
-          "<div class=\"muted profile-card-value\">已分配成员：" + grantedCount + " 个。请在成员列表中配置某个成员可用的 Profile。</div>" +
+          "<div class=\"profile-admin-meta profile-card-value\"><span>" + escapeHTML([profile.region, profile.aws_profile, profile.host].filter(Boolean).join(" · ") || "-") + "</span><span>已分配成员：" + grantedCount + "</span></div>" +
           "<div class=\"row-actions d-flex flex-wrap gap-3\"><button class=\"btn btn-sm btn-outline-secondary\" data-profile-status=\"" + escapeAttr(profile.name) + "\" data-enabled=\"" + String(nextEnabled) + "\">" + (profile.enabled ? "停用" : "恢复正常") + "</button><button class=\"btn btn-sm btn-outline-secondary\" data-profile-edit=\"" + escapeAttr(profile.name) + "\">编辑</button><button class=\"danger btn btn-sm btn-outline-danger\" data-profile-delete=\"" + escapeAttr(profile.name) + "\">删除</button></div>" +
         "</div>";
       }).join("") : "";
