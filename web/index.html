@@ -468,7 +468,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=8">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=9">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -822,7 +822,7 @@ cm local-agent start</pre>
         <button class="nav-btn nav-link" data-view="jobsView">后台任务</button>
         <button class="nav-btn admin-only nav-link" data-view="userManagementView">用户管理</button>
       </nav>
-      <main>
+      <main id="cmMain">
         <section id="profilesView" class="view card shadow-sm cm-admin-view">
           <div class="section-head card-header">
             <div class="profile-home-heading">
@@ -1961,6 +1961,7 @@ cm local-agent start</pre>
       if (state.view === "jobsView" && viewID !== "jobsView") {
         bootstrap.Offcanvas.getInstance($("jobsLogPanel"))?.hide();
       }
+      if (state.view !== viewID && $("cmMain")) $("cmMain").scrollTop = 0;
       state.view = viewID;
       const workbenchView = ["operationsView", "syncView", "terminalView"].includes(viewID);
       const navigationView = workbenchView ? "profilesView" : viewID;
