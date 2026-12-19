@@ -5485,7 +5485,10 @@ cm local-agent start</pre>
     function renderProfileFormAWSSources() {
       const select = $("profileFormAWSSource");
       const {id, profile, region} = profileFormScope;
-      const current = id || (profile || region ? "__existing__" : "");
+      const registered = !id && region && awsCenterSources.find((source) =>
+        source.profile === profile && source.region === region);
+      if (registered) profileFormScope = {...registered};
+      const current = profileFormScope.id || (profile || region ? "__existing__" : "");
       const choices = [...awsCenterSources];
       if (current && !choices.some((source) => source.id === current)) {
         choices.push({id: current, profile, region});

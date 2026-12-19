@@ -82,6 +82,53 @@ func registeredAWSProfile(data MemberData, profile AWSConfig) (macCatalogSource,
 	return macCatalogSource{}, false
 }
 
+// Backfill the registry from saved CM Profiles that predate AWS center IDs.
+func (a App) migrateLegacyAWSProfileSources() error {
+	switch store := a.MemberStore.(type) {
+	case MemberStore:
+		unlock, err := store.lockMutation()
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		return backfillAWSProfileSources(store.unlocked())
+	case MySQLMemberStore:
+		defer store.lockMutation()()
+		return backfillAWSProfileSources(store.unlocked())
+	default:
+		return nil
+	}
+}
+
+func backfillAWSProfileSources(store memberDataStore) error {
+	data, err := store.Load()
+	if err != nil {
+		return err
+	}
+	existing := make(map[macCatalogSource]bool, len(data.AWSProfiles))
+	for _, source := range data.AWSProfiles {
+		existing[source.scope()] = true
+	}
+	before := len(data.AWSProfiles)
+	for _, record := range data.Profiles {
+		profile, err := ParseSingleProfileYAML(record.ProfileYAML)
+		if err != nil || profile.AWS.ProfileSourceID != "" {
+			continue
+		}
+		source := macCatalogSource{Profile: profile.AWS.Profile, Region: profile.AWS.Region}
+		if !normalizeAWSProfileSource(&source) || existing[source] {
+			continue
+		}
+		data.AWSProfiles = append(data.AWSProfiles, source)
+		existing[source] = true
+	}
+	if len(data.AWSProfiles) == before {
+		return nil
+	}
+	normalizeAWSProfileIDs(&data)
+	return store.Save(data)
+}
+
 func (a App) webAWSProfilesHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")

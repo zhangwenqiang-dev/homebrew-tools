@@ -147,6 +147,12 @@ func (a App) runWeb(ctx context.Context, configPath string, args []string) int {
 		a = a.withAWSEIPOccupancy()
 		fmt.Fprintln(a.Out, "ConnectMac member store: mysql")
 	}
+	if !a.RemoteUserAPI {
+		if err := a.migrateLegacyAWSProfileSources(); err != nil {
+			fmt.Fprintf(a.Err, "AWS Center migration failed: %v\n", err)
+			return 1
+		}
+	}
 	addr := net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port))
 	listen := a.Listen
 	if listen == nil {

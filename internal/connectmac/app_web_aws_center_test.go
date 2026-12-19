@@ -186,3 +186,68 @@ func TestWebManagedProfileGeneratesNameFromRegisteredSource(t *testing.T) {
 	}
 	t.Fatalf("generated name missing from records")
 }
+
+func TestLegacyAWSProfileSourcesBackfillPreservesManagedProfiles(t *testing.T) {
+	store := NewMemberStore(filepath.Join(t.TempDir(), "members.json"))
+	newScope := macCatalogSource{Profile: "eonebill", Region: "us-east-1"}
+	_, added, err := store.AddAWSProfileSource(newScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AddMember("Member", "member@example.com", "operator"); err != nil {
+		t.Fatal(err)
+	}
+	legacy := validAWSProfile()
+	legacy.Name, legacy.AWS.Profile, legacy.AWS.Region = "existing-east", "cm-user", "us-east-1"
+	first, err := store.UpsertManagedProfile(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AssignProfileAccess(first.Name, "member@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	legacy.Name, legacy.AWS.Region = "existing-west", "us-west-2"
+	if _, err := store.UpsertManagedProfile(legacy); err != nil {
+		t.Fatal(err)
+	}
+	legacy.Name = "same-scope"
+	if _, err := store.UpsertManagedProfile(legacy); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := App{MemberStore: store}
+	var previous []macCatalogSource
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := app.migrateLegacyAWSProfileSources(); err != nil {
+			t.Fatal(err)
+		}
+		data, err := store.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sources := awsCenterProfiles(data)
+		if len(sources) != 3 || sources[2] != added || !slices.Equal(data.Profiles, before.Profiles) ||
+			!slices.Equal(data.ProfileAccess, before.ProfileAccess) {
+			t.Fatalf("migration must add both legacy regions and preserve profiles and access: %v", sources)
+		}
+		if attempt > 0 && !slices.Equal(sources, previous) {
+			t.Fatalf("migration must preserve source IDs: %v", sources)
+		}
+		previous = sources
+		resolved, err := resolveManagedAWSProfile(data, first)
+		if err != nil {
+			t.Fatal(err)
+		}
+		profile, err := ParseSingleProfileYAML(resolved.ProfileYAML)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if profile.AWS.ProfileSourceID != sources[0].ID || profile.AWS.Region != "us-east-1" ||
+			profile.AWS.ElasticIPAllocationID != legacy.AWS.ElasticIPAllocationID {
+			t.Fatalf("migration changed effective profile configuration: %+v", profile.AWS)
+		}
+	}
+}
