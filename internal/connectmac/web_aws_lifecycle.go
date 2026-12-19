@@ -511,7 +511,7 @@ func (a App) resolveWebAWSLifecycleProfile(configPath string, job Job) (Profile,
 	if jobAppleEmail == "" || profileAppleEmail != jobAppleEmail {
 		return Profile{}, fmt.Errorf("lifecycle profile %q Apple account %q does not match job Apple account %q", profile.Name, profile.AWS.AccountEmail, job.AppleEmail)
 	}
-	if errs := a.Validator.ValidateAWSProfile(profile); len(errs) > 0 {
+	if errs := a.validateAWSProfile(profile); len(errs) > 0 {
 		return Profile{}, errors.New(strings.Join(validationMessages(errs), "\n"))
 	}
 	return profile, nil

@@ -295,12 +295,15 @@ func (s MCPServer) mcpAWSDestroyMacByEmail(ctx context.Context, cfg Config, args
 	args["profile"] = profile.Name
 	return s.mcpAWSDestroyMac(ctx, cfg, args)
 }
-func (s MCPServer) mcpMacProfilePlan(cfg Config, args map[string]interface{}) (Profile, MacPlan, error) {
+func (s *MCPServer) mcpMacProfilePlan(cfg Config, args map[string]interface{}) (Profile, MacPlan, error) {
 	profile, err := requireMCPProfile(cfg, args)
 	if err != nil {
 		return Profile{}, MacPlan{}, err
 	}
-	errs := s.App.Validator.ValidateAWSProfile(profile)
+	if requiresMacCatalog(profile) {
+		s.App = s.App.withMacCatalogSelection()
+	}
+	errs := s.App.validateAWSProfile(profile)
 	if len(errs) > 0 {
 		return Profile{}, MacPlan{}, errors.New(strings.TrimSpace(formatErrors(errs)))
 	}

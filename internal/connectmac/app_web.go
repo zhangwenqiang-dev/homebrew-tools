@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -607,7 +608,7 @@ func (a App) resolveAutoReleaseProfile(_ context.Context, configPath string, rem
 	if err != nil {
 		return Profile{}, TerminalAutoReleaseError(err)
 	}
-	if errs := a.Validator.ValidateAWSProfile(profile); len(errs) > 0 {
+	if errs := a.validateAWSProfile(profile); len(errs) > 0 {
 		return Profile{}, TerminalAutoReleaseError(errors.New(strings.Join(validationMessages(errs), "\n")))
 	}
 	return profile, nil
@@ -746,6 +747,7 @@ func (a App) newWebHandler(configPath string) http.Handler {
 	mux.HandleFunc("/api/aws/mac-costs", a.webMacCostsHandler(configPath))
 	mux.HandleFunc("/api/aws/mac-catalog", a.requireWebRole(a.webMacCatalogHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profiles", a.requireWebRole(a.webManagedProfilesHandler(), "viewer", "operator", "admin"))
+	mux.HandleFunc("/api/managed-profile/aws-defaults", a.requireWebRole(a.webProfileFormDefaultsHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profile/save", a.requireWebRole(a.webManagedProfileSaveHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profile/status", a.requireWebRole(a.webManagedProfileStatusHandler(), "admin"))
 	mux.HandleFunc("/api/managed-profile/delete", a.requireWebRole(a.webManagedProfileDeleteHandler(), "admin"))
@@ -1763,7 +1765,8 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 			return
 		}
 		var req struct {
-			ProfileYAML string `json:"profile_yaml"`
+			ProfileYAML  string `json:"profile_yaml"`
+			OriginalName string `json:"original_name"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeWebError(w, http.StatusBadRequest, "invalid json body")
@@ -1773,6 +1776,34 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 		if err != nil {
 			writeWebError(w, http.StatusBadRequest, err.Error())
 			return
+		}
+		if req.OriginalName != "" {
+			records, err := a.MemberStore.ListManagedProfiles("")
+			if err != nil {
+				writeWebError(w, http.StatusInternalServerError, "could not read the original profile")
+				return
+			}
+			index := slices.IndexFunc(records, func(record ManagedProfile) bool { return record.Name == req.OriginalName })
+			if index < 0 {
+				writeWebError(w, http.StatusConflict, "the original profile no longer exists")
+				return
+			}
+			original, err := ParseSingleProfileYAML(records[index].ProfileYAML)
+			if err != nil {
+				writeWebError(w, http.StatusConflict, "could not read the original profile configuration")
+				return
+			}
+			profile.IdentityFile, profile.Sync, profile.VNC = original.IdentityFile, original.Sync, original.VNC
+			profile.AWS.Creator, profile.AWS.ShortName = original.AWS.Creator, original.AWS.ShortName
+			if profile.AWS.AccountEmail == original.AWS.AccountEmail &&
+				profile.AWS.ElasticIPAllocationID == original.AWS.ElasticIPAllocationID && original.AWS.ElasticIPOwnerTag.Key != "" {
+				profile.AWS.ElasticIPOwnerTag = original.AWS.ElasticIPOwnerTag
+			}
+			if len(profile.Tunnels) > 0 && len(original.Tunnels) > 0 {
+				port := profile.Tunnels[0].LocalPort
+				profile.Tunnels = original.Tunnels
+				profile.Tunnels[0].LocalPort = port
+			}
 		}
 		record, err := a.MemberStore.UpsertManagedProfile(profile)
 		if err != nil {
@@ -2175,7 +2206,7 @@ func (a App) webAWSStatusHandler(configPath string) http.HandlerFunc {
 			writeWebError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if errs := a.Validator.ValidateAWSProfile(profile); len(errs) > 0 {
+		if errs := a.validateAWSProfile(profile); len(errs) > 0 {
 			message := fmt.Sprintf("profile %s config error:\n%s", profile.Name, strings.Join(validationMessages(errs), "\n"))
 			a.logProfileError("web.aws.status", profile, message)
 			writeWebJSON(w, webAPIResponse{OK: false, Code: 1, Error: message})
@@ -2556,6 +2587,9 @@ func shouldAutoCleanupProfileRecords(status AWSStatus) bool {
 }
 
 func (a App) webAWSStatusWithCleanup(ctx context.Context, profile Profile) (MacPlan, AWSStatus, error) {
+	if requiresMacCatalog(profile) {
+		a = a.withMacCatalogSelection()
+	}
 	var plan MacPlan
 	var status AWSStatus
 	err := a.JobManager.WithProfileOperation(profile.Name, func() error {
@@ -2901,7 +2935,7 @@ func (a App) startWebAWSJob(r *http.Request, configPath, command, profileRef, ow
 	if err != nil {
 		return webAPIResponse{OK: false, Code: 2, Error: err.Error()}
 	}
-	if errs := a.Validator.ValidateAWSProfile(profile); len(errs) > 0 {
+	if errs := a.validateAWSProfile(profile); len(errs) > 0 {
 		return webAPIResponse{OK: false, Code: 1, Error: strings.Join(validationMessages(errs), "\n")}
 	}
 	runConfigPath, _, err := a.writeWebTempConfig(r, configPath)
@@ -2992,6 +3026,9 @@ func (a App) startAWSJobForResolvedProfileJob(ctx context.Context, configPath, c
 }
 
 func (a App) prepareAWSJobForResolvedProfile(ctx context.Context, configPath, command string, profile Profile, notify bool, job Job, cleanupPaths ...string) (created Job, plan MacPlan, err error) {
+	if requiresMacCatalog(profile) {
+		a = a.withMacCatalogSelection()
+	}
 	defer func() {
 		if err != nil {
 			_ = removeJobPaths(cleanupPaths)

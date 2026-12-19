@@ -110,6 +110,15 @@ func (v Validator) ValidateAccess(profile Profile) []error {
 }
 
 func (v Validator) ValidateAWSProfile(profile Profile) []error {
+	return v.validateAWSProfile(profile, false)
+}
+
+func (a App) validateAWSProfile(profile Profile) []error {
+	return a.Validator.validateAWSProfile(profile, a.AWSService.ReadMacCatalog != nil ||
+		(profile.AWS.Region != "" && requiresMacCatalog(profile)))
+}
+
+func (v Validator) validateAWSProfile(profile Profile, useCatalog bool) []error {
 	var errs []error
 	if profile.Name == "" {
 		errs = append(errs, errors.New("profile name is empty"))
@@ -128,11 +137,11 @@ func (v Validator) ValidateAWSProfile(profile Profile) []error {
 		{"aws.elastic_ip_owner_tag.value", profile.AWS.ElasticIPOwnerTag.Value},
 	}
 	for _, field := range requiredAWS {
-		if field.value == "" {
+		if field.value == "" && !(useCatalog && field.name == "aws.profile") {
 			errs = append(errs, fmt.Errorf("%s is required", field.name))
 		}
 	}
-	if len(profile.AWS.AvailabilityZoneIDs) == 0 {
+	if len(profile.AWS.AvailabilityZoneIDs) == 0 && !useCatalog {
 		errs = append(errs, errors.New("aws.availability_zone_ids is required"))
 	}
 	if profile.AWS.SubnetID == "" && len(profile.AWS.SubnetsByAZ) == 0 {
@@ -175,10 +184,10 @@ func (v Validator) ValidateAWSProfile(profile Profile) []error {
 		}
 		hasARM = true
 	}
-	if hasARM && profile.AWS.AMI.MacARM == "" {
+	if hasARM && profile.AWS.AMI.MacARM == "" && !useCatalog {
 		errs = append(errs, errors.New("aws.ami.mac_arm is required for Apple Silicon Mac instance types"))
 	}
-	if hasIntel && profile.AWS.AMI.MacX86 == "" {
+	if hasIntel && profile.AWS.AMI.MacX86 == "" && !useCatalog {
 		errs = append(errs, errors.New("aws.ami.mac_x86 is required for mac1.metal"))
 	}
 	if !hasARM && !hasIntel {

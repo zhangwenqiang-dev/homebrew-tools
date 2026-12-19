@@ -124,7 +124,7 @@ func (a App) prepareWebTerminal(r *http.Request, configPath, profileRef string) 
 	if errs := a.Validator.ValidateAccess(profile); len(errs) > 0 {
 		return Profile{}, HostKeyCheck{}, fmt.Errorf("profile %s config error:\n%s", profile.Name, strings.Join(validationMessages(errs), "\n"))
 	}
-	if errs := a.Validator.ValidateAWSProfile(profile); len(errs) > 0 {
+	if errs := a.validateAWSProfile(profile); len(errs) > 0 {
 		return Profile{}, HostKeyCheck{}, fmt.Errorf("profile %s aws config error:\n%s", profile.Name, strings.Join(validationMessages(errs), "\n"))
 	}
 	_, status, err := a.AWSService.StatusWithOptions(r.Context(), profile, AWSStatusOptions{IncludeTerminal: false})

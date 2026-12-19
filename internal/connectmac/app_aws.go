@@ -116,7 +116,10 @@ func (a App) runAWSProfileCommand(ctx context.Context, cfg Config, command, prof
 			return 1
 		}
 	}
-	errs := a.Validator.ValidateAWSProfile(profile)
+	if requiresMacCatalog(profile) {
+		a = a.withMacCatalogSelection()
+	}
+	errs := a.validateAWSProfile(profile)
 	if len(errs) > 0 {
 		_ = writeCurrentJobOutcome(autoReleaseJobOutcome(TerminalAutoReleaseError(errors.Join(errs...)), false, "validation"))
 		printErrors(a.Err, errs)
@@ -460,7 +463,7 @@ func (a App) runAWSRunning(ctx context.Context, cfg Config) int {
 		if profile.AWS.Profile == "" {
 			continue
 		}
-		validationErrs := a.Validator.ValidateAWSProfile(profile)
+		validationErrs := a.validateAWSProfile(profile)
 		if len(validationErrs) > 0 {
 			continue
 		}
@@ -587,7 +590,7 @@ func (a App) runAWSDestroyProfiles(ctx context.Context, cfg Config, refs []strin
 		if profile.Name != ref && strings.Contains(ref, "@") {
 			fmt.Fprintf(a.Out, "Resolved Apple account %s -> profile %s\n", ref, profile.Name)
 		}
-		errs := a.Validator.ValidateAWSProfile(profile)
+		errs := a.validateAWSProfile(profile)
 		if len(errs) > 0 {
 			printErrors(a.Err, errs)
 			return 1

@@ -51,6 +51,15 @@ type MacPlan struct {
 }
 
 func BuildMacPlan(profile Profile, _ time.Time) (MacPlan, error) {
+	return buildMacPlan(profile, false)
+}
+
+func requiresMacCatalog(profile Profile) bool {
+	return len(profile.AWS.AvailabilityZoneIDs) == 0 ||
+		(profile.AWS.AMI.MacARM == "" && profile.AWS.AMI.MacX86 == "")
+}
+
+func buildMacPlan(profile Profile, useCatalog bool) (MacPlan, error) {
 	if len(profile.AWS.InstanceTypePriority) == 0 {
 		profile.AWS.InstanceTypePriority = append([]string(nil), DefaultMacInstanceTypePriority...)
 	}
@@ -71,7 +80,7 @@ func BuildMacPlan(profile Profile, _ time.Time) (MacPlan, error) {
 		selectedAMI = ami
 		break
 	}
-	if selectedInstanceType == "" {
+	if selectedInstanceType == "" && !useCatalog {
 		return MacPlan{}, fmt.Errorf("no architecture-compatible aws instance type and AMI configured")
 	}
 	resourceName := profile.AWS.ResourceName

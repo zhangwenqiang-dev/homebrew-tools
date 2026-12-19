@@ -669,6 +669,7 @@ cm local-agent start</pre>
         <label>AWS Profile<input id="profileFormAWSProfile" list="profileAWSProfiles" placeholder="留空使用默认凭据" class="form-control form-control-sm"></label>
         <label>Region<input id="profileFormRegion" list="profileAWSRegions" placeholder="选择或输入 Region" class="form-control form-control-sm"></label>
         <p id="profileFormCatalogStatus" class="wide small text-body-secondary mb-0" role="status"></p>
+        <p id="profileFormDefaultsStatus" class="wide small text-body-secondary mb-0 hidden" role="status"></p>
         <p id="profileFormScopeNotice" class="wide small text-warning-emphasis mb-0 hidden" role="status">AWS Profile 或 Region 已变更，原地区的 Host、网络、固定 EIP 和镜像设置已清空，请重新核对。</p>
         <datalist id="profileAWSProfiles"></datalist>
         <datalist id="profileAWSRegions"></datalist>
@@ -688,14 +689,14 @@ cm local-agent start</pre>
         <label>Subnet ID<input id="profileFormSubnet" list="profileAWSSubnets" placeholder="subnet-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Allocation ID<input id="profileFormEIPAllocation" placeholder="eipalloc-..." class="form-control form-control-sm"></label>
         <label>Elastic IP Public IP<input id="profileFormEIPPublic" placeholder="54.1.2.3" class="form-control form-control-sm"></label>
-        <label>mac_x86 AMI<input id="profileFormAMIX86" list="profileAWSIntelAMIs" placeholder="ami-..." class="form-control form-control-sm"></label>
-        <label>mac_arm AMI<input id="profileFormAMIARM" list="profileAWSARMAMIs" placeholder="ami-..." class="form-control form-control-sm"></label>
+        <label>mac_x86 AMI<input id="profileFormAMIX86" list="profileAWSIntelAMIs" placeholder="自动选择" class="form-control form-control-sm"></label>
+        <label>mac_arm AMI<input id="profileFormAMIARM" list="profileAWSARMAMIs" placeholder="自动选择" class="form-control form-control-sm"></label>
         <div class="wide d-grid gap-1">
-          <label>可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="usw2-az1, usw2-az2" class="form-control form-control-sm"></label>
+          <label>可用区 ID，用逗号分隔<input id="profileFormAZs" placeholder="自动选择可用子网所在的可用区" class="form-control form-control-sm"></label>
           <select id="profileFormAZChoice" class="form-select form-select-sm hidden" aria-label="添加可用区"></select>
         </div>
         <div class="wide d-grid gap-1">
-          <label>实例类型优先级，用逗号分隔<input id="profileFormTypes" placeholder="mac2-m2.metal, mac2.metal" class="form-control form-control-sm"></label>
+          <label>实例类型优先级，用逗号分隔<input id="profileFormTypes" placeholder="自动选择" class="form-control form-control-sm"></label>
           <select id="profileFormTypeChoice" class="form-select form-select-sm hidden" aria-label="添加机型"></select>
         </div>
         <label class="wide">AZ 子网映射，每行 az=subnet<textarea id="profileFormSubnetsByAZ" placeholder="usw2-az1=subnet-..." class="form-control form-control-sm"></textarea></label>
@@ -5152,6 +5153,91 @@ cm local-agent start</pre>
 
     let profileFormScope = {};
     let profileCatalogLoadError = false;
+    let profileDefaultsRequest;
+    let profileDefaultsTimer;
+    let autoFilledEIP = {};
+
+    function stopProfileDefaultsLookup() {
+      clearTimeout(profileDefaultsTimer);
+      profileDefaultsRequest?.abort();
+      profileDefaultsRequest = null;
+    }
+
+    function profileDefaultsStatus(message) {
+      const status = $("profileFormDefaultsStatus");
+      status.textContent = message;
+      status.classList.toggle("hidden", !message);
+    }
+
+    function updateAutomaticEIP() {
+      for (const [id, value] of Object.entries(autoFilledEIP)) {
+        if ($(id).value === value) $(id).value = "";
+      }
+      autoFilledEIP = {};
+      stopProfileDefaultsLookup();
+      profileDefaultsStatus("");
+      profileDefaultsTimer = setTimeout(lookupProfileDefaults, 300);
+    }
+
+    async function lookupProfileDefaults() {
+      stopProfileDefaultsLookup();
+      const {profile, region} = currentProfileFormScope();
+      if (!region) {
+        profileDefaultsStatus("");
+        return;
+      }
+      const appleInput = $("profileFormAppleEmail").value.trim();
+      const apple = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(appleInput) ? appleInput : "";
+      const request = new AbortController();
+      profileDefaultsRequest = request;
+      const scope = new URLSearchParams({aws_profile: profile, region, apple_email: apple});
+      profileDefaultsStatus("正在核对 AWS 默认配置…");
+      try {
+        const {data} = await api("/api/managed-profile/aws-defaults?" + scope, {
+          signal: request.signal, timeoutMs: 12000,
+        });
+        const current = currentProfileFormScope();
+        if (request.signal.aborted || current.profile !== profile || current.region !== region ||
+            $("profileFormAppleEmail").value.trim() !== appleInput) return;
+        const defaults = data?.defaults || {};
+        const fill = (id, value) => {
+          const field = $(id);
+          if (value && !field.value.trim()) field.value = value;
+        };
+        fill("profileFormKeyName", defaults.key_name);
+        const network = defaults.network;
+        if (network) {
+          const group = $("profileFormSecurityGroup").value.trim();
+          const subnet = $("profileFormSubnet").value.trim();
+          const mapping = $("profileFormSubnetsByAZ").value.trim();
+          const normalizeMapping = (text) => text.split(/\r?\n/).map((line) => line.trim().replace(/\s*=\s*/, "=")).filter(Boolean).sort().join("\n");
+          const selectedMapping = Object.entries(network.subnets_by_az || {}).map(([zone, id]) => zone + "=" + id).sort().join("\n");
+          if ((!group || group === network.security_group_id) && (!subnet || subnet === network.subnet_id) &&
+              (!mapping || normalizeMapping(mapping) === selectedMapping)) {
+            fill("profileFormSecurityGroup", network.security_group_id);
+            fill("profileFormSubnet", network.subnet_id);
+            fill("profileFormSubnetsByAZ", selectedMapping);
+          }
+        }
+        const eip = defaults.eip;
+        const allocation = $("profileFormEIPAllocation").value.trim();
+        const address = $("profileFormEIPPublic").value.trim();
+        if (eip && (!allocation || allocation === eip.allocation_id) && (!address || address === eip.public_ip)) {
+          for (const [id, value] of [["profileFormEIPAllocation", eip.allocation_id], ["profileFormEIPPublic", eip.public_ip]]) {
+            if (!$(id).value.trim() && value) {
+              $(id).value = value;
+              autoFilledEIP[id] = value;
+            }
+          }
+        }
+        profileDefaultsStatus(data?.incomplete ? "部分 AWS 配置无法核对，未核对的字段请手工填写。"
+          : apple && !eip && (!allocation || !address) ? "未找到唯一匹配的固定 EIP，请核对 Apple 邮箱或手工填写。" : "");
+      } catch {
+        if (!request.signal.aborted) profileDefaultsStatus("无法核对 AWS 默认配置，可手工填写。");
+      } finally {
+        if (profileDefaultsRequest === request) profileDefaultsRequest = null;
+      }
+    }
 
     function currentProfileFormScope() {
       return {
@@ -5215,12 +5301,14 @@ cm local-agent start</pre>
       }
       if (profileFormScope.region && (accountChanged || next.region !== profileFormScope.region)) {
         $("profileFormScopeNotice").classList.remove("hidden");
+        autoFilledEIP = {};
         for (const key of ["Host", "KeyName", "SecurityGroup", "Subnet", "EIPAllocation", "EIPPublic", "AMIX86", "AMIARM", "AZs", "Types", "SubnetsByAZ"]) {
           $("profileForm" + key).value = "";
         }
       }
       profileFormScope = next;
       renderProfileFormChoices();
+      void lookupProfileDefaults();
     }
 
     function openProfileForm(profile = null) {
@@ -5238,6 +5326,7 @@ cm local-agent start</pre>
         });
       }
       openDialog($("profileFormLayer"), $("profileFormName"));
+      void lookupProfileDefaults();
     }
 
     function closeProfileForm() {
@@ -5247,6 +5336,9 @@ cm local-agent start</pre>
     }
 
     function resetProfileForm() {
+      stopProfileDefaultsLookup();
+      autoFilledEIP = {};
+      profileDefaultsStatus("");
       for (const id of profileFormFieldIDs()) {
         const el = $(id);
         if (el.type === "checkbox") el.checked = false;
@@ -5429,7 +5521,7 @@ cm local-agent start</pre>
       try {
         await api("/api/managed-profile/save", {
           method: "POST",
-          body: JSON.stringify({ profile_yaml: profileYAML })
+          body: JSON.stringify({ profile_yaml: profileYAML, original_name: state.editingManagedProfile })
         });
       } catch (err) {
         showOperationError("Profile 保存失败", err);
@@ -5804,6 +5896,10 @@ cm local-agent start</pre>
       });
     }
 
+    $("profileFormAppleEmail").addEventListener("input", updateAutomaticEIP);
+    for (const id of ["profileFormEIPAllocation", "profileFormEIPPublic"]) {
+      $(id).addEventListener("input", () => { delete autoFilledEIP[id]; });
+    }
     $("profileFormCloseBtn").addEventListener("click", closeProfileForm);
     $("profileFormLayer").addEventListener("click", (event) => {
       if (event.target === $("profileFormLayer")) closeProfileForm();

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -147,14 +148,10 @@ func macCatalogCandidatesToken(plan MacPlan, candidates []AWSCreateAttempt, owne
 	return hex.EncodeToString(digest[:])
 }
 
-func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg AWSConfig) ([]AWSCreateAttempt, error) {
-	candidates := createCandidates(ctx, client, plan, cfg, s.ReadMacCatalog != nil)
-	if s.ReadMacCatalog == nil {
-		return candidates, nil
-	}
+func (s AWSService) verifiedMacCatalog(ctx context.Context, client AWSClient, plan MacPlan) (macCatalogSnapshot, error) {
 	snapshot, err := s.ReadMacCatalog(ctx, macCatalogSource{Profile: plan.AWSProfile, Region: plan.Region})
 	if err != nil {
-		return nil, err
+		return macCatalogSnapshot{}, err
 	}
 	now := time.Now()
 	if s.Now != nil {
@@ -162,18 +159,36 @@ func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan
 	}
 	refreshed, err := time.Parse(time.RFC3339, snapshot.RefreshedAt)
 	if err != nil || now.Sub(refreshed) > 48*time.Hour {
-		return nil, fmt.Errorf("Mac AMI catalog for %s needs a successful refresh", plan.Region)
+		return macCatalogSnapshot{}, fmt.Errorf("Mac AMI catalog for %s needs a successful refresh", plan.Region)
 	}
 	if snapshot.PricingError != "" {
-		return nil, fmt.Errorf("Mac AMI catalog has no current Dedicated Host prices: %s", snapshot.PricingError)
+		return macCatalogSnapshot{}, fmt.Errorf("Mac AMI catalog has no current Dedicated Host prices: %s", snapshot.PricingError)
 	}
 	identity, err := client.CallerIdentity(ctx)
 	if err != nil {
-		return nil, err
+		return macCatalogSnapshot{}, err
 	}
 	if snapshot.Account == "" || identity.Account != snapshot.Account {
-		return nil, fmt.Errorf("Mac AMI catalog belongs to a different AWS account")
+		return macCatalogSnapshot{}, fmt.Errorf("Mac AMI catalog belongs to a different AWS account")
 	}
+	return snapshot, nil
+}
+
+func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan MacPlan, cfg AWSConfig) ([]AWSCreateAttempt, error) {
+	if s.ReadMacCatalog == nil {
+		if len(plan.AvailabilityZoneIDs) == 0 || plan.SelectedAMI == "" {
+			return nil, fmt.Errorf("automatic Mac selection requires the server Mac AMI catalog")
+		}
+		return createCandidates(ctx, client, plan, cfg, false), nil
+	}
+	snapshot, err := s.verifiedMacCatalog(ctx, client, plan)
+	if err != nil {
+		return nil, err
+	}
+	if err := resolveMacAvailabilityZones(ctx, client, &plan); err != nil {
+		return nil, err
+	}
+	candidates := createCandidates(ctx, client, plan, cfg, true)
 	var eligible, excluded []AWSCreateAttempt
 	real, verifyNetwork := client.(RealAWSClient)
 	networkChecks := make(map[string]error)
@@ -200,6 +215,28 @@ func (s AWSService) newMacCandidates(ctx context.Context, client AWSClient, plan
 	}
 	eligible[0].CatalogToken = macCatalogCandidatesToken(plan, eligible, macCatalogOwner(ctx))
 	return append(eligible, excluded...), nil
+}
+
+func resolveMacAvailabilityZones(ctx context.Context, client AWSClient, plan *MacPlan) error {
+	if len(plan.AvailabilityZoneIDs) > 0 {
+		return nil
+	}
+	if len(plan.SubnetsByAZ) > 0 {
+		plan.AvailabilityZoneIDs = slices.Sorted(maps.Keys(plan.SubnetsByAZ))
+		return nil
+	}
+	if plan.SubnetID == "" {
+		return fmt.Errorf("automatic availability zones require a configured subnet")
+	}
+	zone, err := client.SubnetAvailabilityZoneID(ctx, plan.SubnetID)
+	if err != nil {
+		return err
+	}
+	if !validAvailabilityZoneID(zone) {
+		return fmt.Errorf("subnet %s has no usable availability zone ID", plan.SubnetID)
+	}
+	plan.AvailabilityZoneIDs = []string{zone}
+	return nil
 }
 
 func (a App) withMacCatalogSelection() App {

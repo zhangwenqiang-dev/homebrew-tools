@@ -31,11 +31,7 @@ func NewAWSService() AWSService {
 }
 
 func (s AWSService) Plan(profile Profile) (MacPlan, error) {
-	now := time.Now()
-	if s.Now != nil {
-		now = s.Now()
-	}
-	return BuildMacPlan(profile, now)
+	return buildMacPlan(profile, s.ReadMacCatalog != nil || requiresMacCatalog(profile))
 }
 
 func (s AWSService) progress(format string, args ...interface{}) {

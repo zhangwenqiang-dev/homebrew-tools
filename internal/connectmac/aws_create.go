@@ -63,6 +63,9 @@ func (s AWSService) AdoptHostPreview(ctx context.Context, profile Profile, hostI
 	if err != nil {
 		return MacPlan{}, DedicatedHostStatus{}, err
 	}
+	if err := resolveMacAvailabilityZones(ctx, client, &plan); err != nil {
+		return MacPlan{}, DedicatedHostStatus{}, err
+	}
 	if err := validateHostForProfile(plan, host); err != nil {
 		return MacPlan{}, DedicatedHostStatus{}, err
 	}
@@ -343,12 +346,22 @@ func (s AWSService) LaunchOnHostPreview(ctx context.Context, profile Profile, ho
 	}
 	instanceType := host.InstanceType
 	ami := amiForInstanceType(profile.AWS, instanceType)
-	if ami == "" {
-		return MacPlan{}, AWSLaunchOnHostPreview{}, fmt.Errorf("no architecture-compatible AMI configured for host instance type %s", instanceType)
-	}
 	client, err := s.client(ctx, plan)
 	if err != nil {
 		return MacPlan{}, AWSLaunchOnHostPreview{}, err
+	}
+	if ami == "" && s.ReadMacCatalog != nil {
+		snapshot, err := s.verifiedMacCatalog(ctx, client, plan)
+		if err != nil {
+			return MacPlan{}, AWSLaunchOnHostPreview{}, err
+		}
+		matches := rankMacCatalogCandidates(snapshot, []AWSCreateAttempt{{
+			InstanceType: instanceType, AvailabilityZoneID: host.ZoneID, Status: "candidate",
+		}})
+		ami = matches[0].AMI
+	}
+	if ami == "" {
+		return MacPlan{}, AWSLaunchOnHostPreview{}, fmt.Errorf("no architecture-compatible AMI for host instance type %s", instanceType)
 	}
 	subnetID, err := subnetForLaunch(ctx, client, plan, host.ZoneID)
 	if err != nil {
