@@ -699,13 +699,14 @@ cm local-agent start</pre>
         <button id="profileFormCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div class="profile-form-grid modal-body">
-        <label>AWS Profile<input id="profileFormAWSProfile" list="profileAWSProfiles" placeholder="留空使用默认凭据" class="form-control form-control-sm"></label>
-        <label>Region<input id="profileFormRegion" list="profileAWSRegions" placeholder="选择或输入 Region" class="form-control form-control-sm"></label>
+        <label class="wide">AWS 配置
+          <select id="profileFormAWSSource" class="form-select form-select-sm">
+            <option value="">从 AWS 中心选择</option>
+          </select>
+        </label>
         <p id="profileFormCatalogStatus" class="wide small text-body-secondary mb-0" role="status"></p>
         <p id="profileFormDefaultsStatus" class="wide small text-body-secondary mb-0 hidden" role="status"></p>
         <p id="profileFormScopeNotice" class="wide small text-warning-emphasis mb-0 hidden" role="status">AWS Profile 或 Region 已变更，原地区的 Host、网络、固定 EIP 和镜像设置已清空，请重新核对。</p>
-        <datalist id="profileAWSProfiles"></datalist>
-        <datalist id="profileAWSRegions"></datalist>
         <datalist id="profileAWSKeys"></datalist>
         <datalist id="profileAWSSecurityGroups"></datalist>
         <datalist id="profileAWSSubnets"></datalist>
@@ -5310,7 +5311,7 @@ cm local-agent start</pre>
       runAPITokenAction("delete", state.selectedTokenSelf, state.selectedTokenEmail);
     }
 
-    let profileFormScope = {};
+    let profileFormScope = {profile: "", region: ""};
     let profileCatalogLoadError = false;
     let profileDefaultsRequest;
     let profileDefaultsTimer;
@@ -5354,7 +5355,7 @@ cm local-agent start</pre>
 
     async function lookupProfileDefaults() {
       stopProfileDefaultsLookup();
-      const {profile, region} = currentProfileFormScope();
+      const {profile, region} = profileFormScope;
       if (!region) {
         profileDefaultsStatus("");
         return;
@@ -5369,7 +5370,7 @@ cm local-agent start</pre>
         const {data} = await api("/api/managed-profile/aws-defaults?" + scope, {
           signal: request.signal, timeoutMs: 12000,
         });
-        const current = currentProfileFormScope();
+        const current = profileFormScope;
         if (request.signal.aborted || current.profile !== profile || current.region !== region ||
             $("profileFormAppleEmail").value.trim() !== appleInput) return;
         const defaults = data?.defaults || {};
@@ -5412,11 +5413,18 @@ cm local-agent start</pre>
       }
     }
 
-    function currentProfileFormScope() {
-      return {
-        profile: $("profileFormAWSProfile").value.trim(),
-        region: $("profileFormRegion").value.trim(),
-      };
+    function renderProfileFormAWSSources() {
+      const select = $("profileFormAWSSource");
+      const {profile, region} = profileFormScope;
+      const current = profile || region ? JSON.stringify([profile, region]) : "";
+      const choices = awsCenterSources.map((source) => [source.profile || "", source.region]);
+      const values = new Set(choices.map((pair) => JSON.stringify(pair)));
+      if (current && !values.has(current)) choices.push([profile, region]);
+      const placeholder = awsCenterLoaded && !awsCenterSources.length ? "请先在 AWS 中心添加配置" : "从 AWS 中心选择";
+      select.innerHTML = '<option value="">' + placeholder + '</option>' + choices.map(([name, region]) =>
+        '<option value="' + escapeAttr(JSON.stringify([name, region])) + '">' +
+        escapeHTML((name || "默认凭据") + " · " + (region || "未设置 Region")) + '</option>').join("");
+      select.value = current;
     }
 
     function profileFormOptions(id, values) {
@@ -5425,15 +5433,13 @@ cm local-agent start</pre>
     }
 
     function renderProfileFormChoices() {
-      const { profile, region } = currentProfileFormScope();
+      const { profile, region } = profileFormScope;
+      renderProfileFormAWSSources();
       const saved = state.managedProfiles.map((entry) => ({
         profile: entry.aws_profile || yamlField(entry.profile_yaml || "", "profile"),
         region: entry.region || yamlField(entry.profile_yaml || "", "region"),
         yaml: entry.profile_yaml || "",
       }));
-      const known = [...awsCenterSources, ...macCatalogRecords, ...saved];
-      profileFormOptions("profileAWSProfiles", known.map((entry) => entry.profile));
-      profileFormOptions("profileAWSRegions", known.filter((entry) => (entry.profile || "") === profile).map((entry) => entry.region));
       const inScope = (entry) => region && (entry.profile || "") === profile && entry.region === region;
       const snapshot = macCatalogRecords.find(inScope)?.snapshot;
       const references = saved.filter(inScope);
@@ -5452,7 +5458,7 @@ cm local-agent start</pre>
       $("profileFormCatalogStatus").textContent = profileCatalogLoadError
         ? "镜像目录暂不可用，仍可手工填写。"
         : !macCatalogLoaded ? "正在读取已同步的 Mac 镜像目录…"
-        : !region ? "先选择 AWS Profile 和 Region，再查看地区选项。"
+        : !region ? "先从 AWS 中心选择一组配置，再查看对应地区选项。"
         : snapshot ? "可用区、机型和 AMI 来自已同步目录。网络建议来自同地区的现有配置，请核对固定 EIP。"
         : "此 AWS Profile 和 Region 暂无镜像目录记录，可手工填写。";
     }
@@ -5475,20 +5481,18 @@ cm local-agent start</pre>
     }
 
     function updateProfileFormScope() {
-      const next = currentProfileFormScope();
-      const accountChanged = next.profile !== profileFormScope.profile;
-      if (accountChanged && profileFormScope.region) {
-        $("profileFormRegion").value = "";
-        next.region = "";
-      }
-      if (profileFormScope.region && (accountChanged || next.region !== profileFormScope.region)) {
+      const selection = $("profileFormAWSSource").value;
+      const [profile, region] = selection ? JSON.parse(selection) : ["", ""];
+      const changed = profile !== profileFormScope.profile || region !== profileFormScope.region;
+      if (!changed) return;
+      if (profileFormScope.profile || profileFormScope.region) {
         $("profileFormScopeNotice").classList.remove("hidden");
         autoFilledEIP = {};
         for (const key of ["Host", "KeyName", "SecurityGroup", "Subnet", "EIPAllocation", "EIPPublic", "AMIX86", "AMIARM", "AZs", "Types", "SubnetsByAZ"]) {
           $("profileForm" + key).value = "";
         }
       }
-      profileFormScope = next;
+      profileFormScope = {profile, region};
       renderProfileFormChoices();
       void lookupProfileDefaults();
     }
@@ -5499,7 +5503,6 @@ cm local-agent start</pre>
       resetProfileForm();
       if (profile) fillProfileForm(profile);
       updateProfileResourceName();
-      profileFormScope = currentProfileFormScope();
       $("profileFormScopeNotice").classList.add("hidden");
       profileCatalogLoadError = false;
       renderProfileFormChoices();
@@ -5520,6 +5523,7 @@ cm local-agent start</pre>
     }
 
     function resetProfileForm() {
+      profileFormScope = {profile: "", region: ""};
       generatedProfileResourceName = "";
       stopProfileDefaultsLookup();
       $("profileFormAZChoice").open = false;
@@ -5537,7 +5541,7 @@ cm local-agent start</pre>
     }
 
     function profileFormFieldIDs() {
-      return ["profileFormName", "profileFormAppleEmail", "profileFormDescription", "profileFormUser", "profileFormHost", "profileFormAWSProfile", "profileFormRegion", "profileFormResourceName", "profileFormKeyName", "profileFormSecurityGroup", "profileFormSubnet", "profileFormEIPAllocation", "profileFormEIPPublic", "profileFormAMIX86", "profileFormAMIARM", "profileFormAZs", "profileFormTypes", "profileFormSubnetsByAZ", "profileFormTunnelPort", "profileFormIntelFallback"];
+      return ["profileFormName", "profileFormAppleEmail", "profileFormDescription", "profileFormUser", "profileFormHost", "profileFormResourceName", "profileFormKeyName", "profileFormSecurityGroup", "profileFormSubnet", "profileFormEIPAllocation", "profileFormEIPPublic", "profileFormAMIX86", "profileFormAMIARM", "profileFormAZs", "profileFormTypes", "profileFormSubnetsByAZ", "profileFormTunnelPort", "profileFormIntelFallback"];
     }
 
     function fillProfileForm(profile) {
@@ -5547,8 +5551,10 @@ cm local-agent start</pre>
       $("profileFormDescription").value = profile.description || yamlField(yaml, "description");
       $("profileFormUser").value = yamlField(yaml, "user") || "ec2-user";
       $("profileFormHost").value = profile.host || yamlField(yaml, "host");
-      $("profileFormAWSProfile").value = profile.aws_profile || yamlField(yaml, "profile");
-      $("profileFormRegion").value = profile.region || yamlField(yaml, "region");
+      profileFormScope = {
+        profile: (profile.aws_profile || yamlField(yaml, "profile")).trim(),
+        region: (profile.region || yamlField(yaml, "region")).trim(),
+      };
       $("profileFormResourceName").value = yamlField(yaml, "resource_name");
       $("profileFormKeyName").value = yamlField(yaml, "key_name");
       $("profileFormSecurityGroup").value = yamlField(yaml, "security_group_id");
@@ -5634,8 +5640,7 @@ cm local-agent start</pre>
       const description = $("profileFormDescription").value.trim() || (apple ? "苹果账号：" + apple : "");
       const user = $("profileFormUser").value.trim();
       const host = $("profileFormHost").value.trim();
-      const awsProfile = $("profileFormAWSProfile").value.trim();
-      const region = $("profileFormRegion").value.trim();
+      const {profile: awsProfile, region} = profileFormScope;
       if (!name || !apple) throw new Error("Profile 名称和 Apple 邮箱必填");
       const lines = ["profiles:", "  " + name + ":"];
       const add = (indent, key, value) => { if (String(value || "").trim()) lines.push(indent + key + ": " + yamlQuote(String(value).trim())); };
@@ -6071,10 +6076,7 @@ cm local-agent start</pre>
     $("emptyAddProfileBtn").addEventListener("click", () => openProfileForm(null));
     $("saveProfileFormBtn").addEventListener("click", saveManagedProfile);
     $("cancelProfileFormBtn").addEventListener("click", closeProfileForm);
-    for (const id of ["profileFormAWSProfile", "profileFormRegion"]) {
-      $(id).addEventListener("input", renderProfileFormChoices);
-      $(id).addEventListener("change", updateProfileFormScope);
-    }
+    $("profileFormAWSSource").addEventListener("change", updateProfileFormScope);
     for (const [kind, field] of [["AZ", "AZs"], ["Type", "Types"]]) {
       const input = $("profileForm" + field);
       input.addEventListener("input", () => syncProfileFormChecks(kind, field));
