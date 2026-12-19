@@ -2354,7 +2354,11 @@ cm local-agent start</pre>
         if (awsCenterRequest === request) {
           closeDialog($("awsCenterEditor"), {restoreFocus: false});
           renderAWSProfiles(data?.sources || []);
-          setAWSCenterStatus(removing ? "已删除登记。" : "已保存，可在 CM Profile 中选择。");
+          if (data?.scan_scheduled) macCatalogLoaded = false;
+          const status = removing ? "已删除登记。" :
+            data?.scan_scheduled ? "已保存，正在后台同步该地区的 Mac 镜像目录。" :
+            "已保存，可在 CM Profile 中选择。";
+          setAWSCenterStatus(status);
           if (state.view === "awsCenterView") $("awsCenterAdd").focus();
         }
       } catch (err) {

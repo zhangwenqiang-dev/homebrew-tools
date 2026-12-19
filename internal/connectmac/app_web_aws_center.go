@@ -1,6 +1,7 @@
 package connectmac
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -88,6 +90,7 @@ func (a App) webAWSProfilesHandler() http.HandlerFunc {
 			return
 		}
 		var sources []macCatalogSource
+		var added macCatalogSource
 		var err error
 		switch r.Method {
 		case http.MethodGet:
@@ -119,7 +122,7 @@ func (a App) webAWSProfilesHandler() http.HandlerFunc {
 			case request.Original != nil:
 				sources, err = a.MemberStore.ChangeAWSProfileSource(*request.Original, &request.macCatalogSource)
 			default:
-				sources, err = a.MemberStore.AddAWSProfileSource(request.macCatalogSource)
+				sources, added, err = a.MemberStore.AddAWSProfileSource(request.macCatalogSource)
 			}
 		default:
 			writeWebError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -133,41 +136,49 @@ func (a App) webAWSProfilesHandler() http.HandlerFunc {
 			writeWebError(w, http.StatusInternalServerError, "无法读取或保存 AWS 中心配置")
 			return
 		}
-		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{"sources": sources}})
+		scanScheduled := false
+		if store, ok := a.MemberStore.(MySQLMemberStore); ok && added.ID != "" {
+			scanScheduled = true
+			go a.refreshMacCatalogSource(context.Background(), store, added.scope(), time.Now())
+		}
+		writeWebJSON(w, webAPIResponse{OK: true, Data: map[string]interface{}{
+			"sources": sources, "scan_scheduled": scanScheduled,
+		}})
 	}
 }
 
-func (s MemberStore) AddAWSProfileSource(source macCatalogSource) ([]macCatalogSource, error) {
+func (s MemberStore) AddAWSProfileSource(source macCatalogSource) ([]macCatalogSource, macCatalogSource, error) {
 	unlock, err := s.lockMutation()
 	if err != nil {
-		return nil, err
+		return nil, macCatalogSource{}, err
 	}
 	defer unlock()
 	return addAWSProfileSourceInStore(s.unlocked(), source)
 }
 
-func (s MySQLMemberStore) AddAWSProfileSource(source macCatalogSource) ([]macCatalogSource, error) {
+func (s MySQLMemberStore) AddAWSProfileSource(source macCatalogSource) ([]macCatalogSource, macCatalogSource, error) {
 	defer s.lockMutation()()
 	return addAWSProfileSourceInStore(s.unlocked(), source)
 }
 
-func addAWSProfileSourceInStore(store memberDataStore, source macCatalogSource) ([]macCatalogSource, error) {
+func addAWSProfileSourceInStore(store memberDataStore, source macCatalogSource) ([]macCatalogSource, macCatalogSource, error) {
 	data, err := store.Load()
 	if err != nil {
-		return nil, err
+		return nil, macCatalogSource{}, err
 	}
-	if !slices.Contains(awsCatalogSources(data), source.scope()) {
-		id, err := randomToken(16)
-		if err != nil {
-			return nil, err
-		}
-		source.ID = "aws-" + id
-		data.AWSProfiles = append(data.AWSProfiles, source)
-		if err := store.Save(data); err != nil {
-			return nil, err
-		}
+	if slices.Contains(awsCatalogSources(data), source.scope()) {
+		return awsCenterProfiles(data), macCatalogSource{}, nil
 	}
-	return awsCenterProfiles(data), nil
+	id, err := randomToken(16)
+	if err != nil {
+		return nil, macCatalogSource{}, err
+	}
+	source.ID = "aws-" + id
+	data.AWSProfiles = append(data.AWSProfiles, source)
+	if err := store.Save(data); err != nil {
+		return nil, macCatalogSource{}, err
+	}
+	return awsCenterProfiles(data), source, nil
 }
 
 func (s MemberStore) ChangeAWSProfileSource(original macCatalogSource, replacement *macCatalogSource) ([]macCatalogSource, error) {

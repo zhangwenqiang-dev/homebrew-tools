@@ -26,9 +26,13 @@ func TestAWSProfileRegistryPersistsAndDeduplicatesCatalogSources(t *testing.T) {
 		t.Fatalf("CM Profile alone must not register a catalog source: %v", sources)
 	}
 	entry := macCatalogSource{Profile: "cm-user", Region: "us-west-2"}
-	for _, source := range []macCatalogSource{entry, entry} {
-		if _, err := store.AddAWSProfileSource(source); err != nil {
+	for i := 0; i < 2; i++ {
+		_, added, err := store.AddAWSProfileSource(entry)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if (added.ID != "") != (i == 0) || (i == 0 && added.scope() != entry) {
+			t.Fatalf("attempt %d: unexpected new source %+v", i, added)
 		}
 	}
 	reopened := NewMemberStore(path)
@@ -49,12 +53,12 @@ func TestAWSProfileRegistryEditAndDelete(t *testing.T) {
 	store := NewMemberStore(filepath.Join(t.TempDir(), "members.json"))
 	original := macCatalogSource{Profile: "old", Region: "us-west-2"}
 	replacement := macCatalogSource{Profile: "new", Region: "us-east-1"}
-	registered, err := store.AddAWSProfileSource(original)
+	registered, _, err := store.AddAWSProfileSource(original)
 	if err != nil {
 		t.Fatal(err)
 	}
 	original.ID = registered[0].ID
-	if _, err := store.AddAWSProfileSource(replacement); err != nil {
+	if _, _, err := store.AddAWSProfileSource(replacement); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.ChangeAWSProfileSource(original, &replacement); !errors.Is(err, errAWSProfileSourceExists) {
@@ -86,7 +90,7 @@ func TestAWSProfileRegistryEditAndDelete(t *testing.T) {
 func TestManagedProfileReferencesAWSRegistryID(t *testing.T) {
 	store := NewMemberStore(filepath.Join(t.TempDir(), "members.json"))
 	scope := macCatalogSource{Profile: "registry-account", Region: "us-west-2"}
-	sources, err := store.AddAWSProfileSource(scope)
+	sources, _, err := store.AddAWSProfileSource(scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +152,7 @@ func TestAWSProfileRegistryRequiresAdministrator(t *testing.T) {
 
 func TestWebManagedProfileGeneratesNameFromRegisteredSource(t *testing.T) {
 	app, handler, admin, _ := newWebTransferTestApp(t)
-	sources, err := app.MemberStore.AddAWSProfileSource(macCatalogSource{Profile: "cm-user", Region: "us-west-2"})
+	sources, _, err := app.MemberStore.AddAWSProfileSource(macCatalogSource{Profile: "cm-user", Region: "us-west-2"})
 	if err != nil {
 		t.Fatal(err)
 	}

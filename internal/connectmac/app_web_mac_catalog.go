@@ -39,17 +39,20 @@ func (a App) refreshManagedMacCatalogs(ctx context.Context, store MySQLMemberSto
 		fmt.Fprintf(a.Err, "Mac AMI catalog sources: %v\n", err)
 		return
 	}
-	day := now.In(macCatalogZone).Format(time.DateOnly)
 	for _, source := range awsCatalogSources(data) {
 		if ctx.Err() != nil {
 			return
 		}
-		refreshCtx, cancel := context.WithTimeout(ctx, time.Minute)
-		err = store.refreshMacCatalog(refreshCtx, source, day, now, fetchMacCatalog)
-		cancel()
-		if err != nil {
-			fmt.Fprintf(a.Err, "Mac AMI catalog %s/%s: %v\n", source.Profile, source.Region, err)
-		}
+		a.refreshMacCatalogSource(ctx, store, source, now)
+	}
+}
+
+func (a App) refreshMacCatalogSource(ctx context.Context, store MySQLMemberStore, source macCatalogSource, now time.Time) {
+	refreshCtx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	day := now.In(macCatalogZone).Format(time.DateOnly)
+	if err := store.refreshMacCatalog(refreshCtx, source, day, now, fetchMacCatalog); err != nil {
+		fmt.Fprintf(a.Err, "Mac AMI catalog %s/%s: %v\n", source.Profile, source.Region, err)
 	}
 }
 

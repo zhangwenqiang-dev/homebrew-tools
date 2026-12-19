@@ -66,7 +66,7 @@ type MemberRepository interface {
 	SetProfileOwner(profileName, memberEmail string) (PublicProfileOwner, error)
 	SetProfileOwnerAndRecordEvent(profileName, memberEmail string, event OperationEvent) (PublicProfileOwner, error)
 	ClearProfileOwner(profileName string) error
-	AddAWSProfileSource(source macCatalogSource) ([]macCatalogSource, error)
+	AddAWSProfileSource(source macCatalogSource) ([]macCatalogSource, macCatalogSource, error)
 	ChangeAWSProfileSource(original macCatalogSource, replacement *macCatalogSource) ([]macCatalogSource, error)
 	ListManagedProfiles(memberEmail string) ([]ManagedProfile, error)
 	UpsertManagedProfile(profile Profile) (ManagedProfile, error)
