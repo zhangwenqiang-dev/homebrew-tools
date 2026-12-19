@@ -569,6 +569,32 @@ body:has(#appShell:not(.hidden)) {
   --bs-btn-hover-border-color: #e6aab4;
 }
 
+#syncView {
+  display: grid;
+  height: 100%;
+  min-height: min-content;
+  grid-template-rows: auto auto minmax(10rem, 1fr);
+}
+
+#syncView .sync-history {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+#syncHistory {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  align-content: start;
+}
+
+@media (max-width: 720px) {
+  #syncView > .card-header .toolbar button { width: auto; }
+  #syncView .sync-grid { gap: .5rem; padding: .375rem .5rem; }
+  #syncView .sync-panel { gap: .375rem; padding: .5rem; }
+}
+
 .cm-admin-view .technical-details,
 .cm-admin-view .sync-panel,
 .cm-admin-view .sync-history-item {

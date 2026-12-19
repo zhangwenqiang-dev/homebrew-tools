@@ -463,7 +463,7 @@
       .confirm-summary { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="assets/connectmac-admin.css?v=13">
+  <link rel="stylesheet" href="assets/connectmac-admin.css?v=14">
 </head>
 <body class="local-agent-off">
   <div id="loadingLayer" class="loading-layer hidden" aria-live="polite" aria-busy="true">
@@ -1033,10 +1033,10 @@ cm local-agent start</pre>
           </div>
           <div class="sync-history">
             <div class="section-head">
-              <h2>最近使用</h2>
+              <h2 id="syncHistoryTitle">最近使用</h2>
               <span id="syncReadyHint" class="muted"></span>
             </div>
-            <div id="syncHistory" class="sync-history-list"></div>
+            <div id="syncHistory" class="sync-history-list" tabindex="0" role="region" aria-labelledby="syncHistoryTitle"></div>
           </div>
         </section>
 
@@ -6409,6 +6409,14 @@ cm local-agent start</pre>
         closeAWSConfirm();
       }
     });
+    $("syncHistory").addEventListener("wheel", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const list = event.currentTarget;
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1;
+      event.preventDefault();
+      list.scrollTop += event.deltaY * scale;
+    }, { passive: false });
+
     $("syncBtn").addEventListener("click", guardWorkbenchAction("syncBtn", () => {
       const p = selectedProfile();
       if (!p) return;
