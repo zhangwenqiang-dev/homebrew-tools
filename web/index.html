@@ -710,7 +710,7 @@ cm local-agent start</pre>
         <datalist id="profileAWSKeys"></datalist>
         <datalist id="profileAWSSecurityGroups"></datalist>
         <datalist id="profileAWSSubnets"></datalist>
-        <label>Profile 名称<input id="profileFormName" placeholder="iossupport-usw2" class="form-control form-control-sm"></label>
+        <label>Profile 名称<input id="profileFormName" readonly placeholder="根据 Apple 邮箱和 AWS 中心配置生成" class="form-control form-control-sm"></label>
         <label>Apple 邮箱<input id="profileFormAppleEmail" placeholder="user@example.com" class="form-control form-control-sm"></label>
         <label class="wide">描述<input id="profileFormDescription" placeholder="苹果账号：user@example.com" class="form-control form-control-sm"></label>
         <label>SSH User<input id="profileFormUser" placeholder="ec2-user" class="form-control form-control-sm"></label>
@@ -5320,6 +5320,15 @@ cm local-agent start</pre>
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
     }
 
+    function updateProfileFormName() {
+      if (state.editingManagedProfile) return;
+      const email = profileFormAppleEmail();
+      const {id, region} = profileFormScope;
+      const local = email.split("@")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const suffix = {"us-east-1": "use1", "us-east-2": "use2", "us-west-1": "usw1", "us-west-2": "usw2"}[region] || region;
+      $("profileFormName").value = id && local && suffix ? local + "-" + suffix : "";
+    }
+
     function updateProfileResourceName() {
       const input = $("profileFormResourceName");
       if (input.value.trim() && input.value !== generatedProfileResourceName) return;
@@ -5491,6 +5500,7 @@ cm local-agent start</pre>
         }
       }
       profileFormScope = {...next};
+      updateProfileFormName();
       renderProfileFormChoices();
       void lookupProfileDefaults();
     }
@@ -5511,7 +5521,7 @@ cm local-agent start</pre>
           if (!$("profileFormLayer").classList.contains("hidden")) renderProfileFormChoices();
         });
       }
-      openDialog($("profileFormLayer"), $("profileFormName"));
+      openDialog($("profileFormLayer"), $("profileFormAppleEmail"));
       void refreshAWSProfiles();
       void lookupProfileDefaults();
     }
@@ -5525,6 +5535,7 @@ cm local-agent start</pre>
 
     function resetProfileForm() {
       profileFormScope = {id: "", profile: "", region: ""};
+      profileFormTypeOrder = [];
       generatedProfileResourceName = "";
       stopProfileDefaultsLookup();
       $("profileFormAZChoice").open = false;
@@ -5695,11 +5706,8 @@ cm local-agent start</pre>
       if (!isAdmin() || !$("profileFormAWSSource").reportValidity()) return;
       const saveError = $("profileFormSaveError");
       saveError.classList.add("hidden");
-      if (!$("profileFormName").value.trim()) {
-        return focusInvalidField($("profileFormName"), "Profile 名称必填");
-      }
-      if (!$("profileFormAppleEmail").value.trim()) {
-        return focusInvalidField($("profileFormAppleEmail"), "Apple 邮箱必填");
+      if (!profileFormAppleEmail() || !$("profileFormName").value.trim()) {
+        return focusInvalidField($("profileFormAppleEmail"), "请输入有效的 Apple 邮箱");
       }
       let profileYAML = "";
       try {
@@ -6095,6 +6103,7 @@ cm local-agent start</pre>
     }
 
     $("profileFormAppleEmail").addEventListener("input", () => {
+      updateProfileFormName();
       updateProfileResourceName();
       updateAutomaticEIP();
     });

@@ -2686,11 +2686,6 @@ func saveManagedProfileInStore(s memberDataStore, profile Profile, identity mana
 	if index < 0 && (identity.ID != "" || (identity.legacyName != "" && !identity.allowUpsert)) {
 		return ManagedProfile{}, errManagedProfileMissing
 	}
-	for i, record := range db.Profiles {
-		if i != index && strings.EqualFold(record.Name, profile.Name) {
-			return ManagedProfile{}, errManagedProfileNameExists
-		}
-	}
 	source, linked := registeredAWSProfile(db, profile.AWS)
 	if profile.AWS.ProfileSourceID != "" && !linked {
 		return ManagedProfile{}, errManagedAWSProfileSourceMissing
@@ -2702,6 +2697,21 @@ func saveManagedProfileInStore(s memberDataStore, profile Profile, identity mana
 		}
 		profile.AWS.ProfileSourceID = source.ID
 		profile.AWS.Profile, profile.AWS.Region = source.Profile, source.Region
+	}
+	if identity.webNamePolicy {
+		if index >= 0 {
+			profile.Name = db.Profiles[index].Name
+		} else if profile.AWS.ProfileSourceID != "" {
+			profile.Name = generatedManagedProfileName(profile.AWS.AccountEmail, profile.AWS.Region)
+			if profile.Name == "" {
+				return ManagedProfile{}, errors.New("请输入有效的 Apple 邮箱以生成 Profile 名称")
+			}
+		}
+	}
+	for i, record := range db.Profiles {
+		if i != index && strings.EqualFold(record.Name, profile.Name) {
+			return ManagedProfile{}, errManagedProfileNameExists
+		}
 	}
 	if index >= 0 && !identity.allowUpsert {
 		resolved, err := resolveManagedAWSProfile(db, db.Profiles[index])

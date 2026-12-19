@@ -145,3 +145,40 @@ func TestAWSProfileRegistryRequiresAdministrator(t *testing.T) {
 		t.Fatalf("admin GET status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestWebManagedProfileGeneratesNameFromRegisteredSource(t *testing.T) {
+	app, handler, admin, _ := newWebTransferTestApp(t)
+	sources, err := app.MemberStore.AddAWSProfileSource(macCatalogSource{Profile: "cm-user", Region: "us-west-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := validAWSProfile()
+	profile.Name = "manually-entered"
+	profile.AWS.Profile, profile.AWS.Region = "", ""
+	profile.AWS.ProfileSourceID = sources[0].ID
+	profile.AWS.AccountEmail = "Carl.Gaby@example.com"
+	save := func(id string) *httptest.ResponseRecorder {
+		return serveWebTransfer(t, &app, handler, admin, http.MethodPost, "/api/managed-profile/save",
+			mustJSON(t, map[string]string{"profile_yaml": FormatProfileFile(profile), "profile_id": id}))
+	}
+	if rec := save(""); rec.Code != http.StatusOK {
+		t.Fatalf("create status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := save(""); rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	records, err := app.MemberStore.ListManagedProfiles("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, record := range records {
+		if record.Name == "carl-gaby-usw2" {
+			profile.Name = "different-manual-name"
+			if rec := save(record.ID); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "carl-gaby-usw2") {
+				t.Fatalf("edit status = %d, body = %s", rec.Code, rec.Body.String())
+			}
+			return
+		}
+	}
+	t.Fatalf("generated name missing from records")
+}

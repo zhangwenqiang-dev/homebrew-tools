@@ -3,17 +3,20 @@ package connectmac
 import (
 	"encoding/base64"
 	"errors"
+	"regexp"
+	"strings"
 )
 
 var (
 	errManagedProfileMissing    = errors.New("原 CM Profile 不存在，请刷新列表")
-	errManagedProfileNameExists = errors.New("CM Profile 名称已存在，请使用另一个名称")
+	errManagedProfileNameExists = errors.New("CM Profile 名称已存在")
 )
 
 type managedProfileEditIdentity struct {
-	ID          string
-	legacyName  string
-	allowUpsert bool
+	ID            string
+	legacyName    string
+	allowUpsert   bool
+	webNamePolicy bool
 }
 
 // The returned function releases any lock that must cover the persisted update.
@@ -75,4 +78,30 @@ func renameManagedProfileReferences(data *MemberData, from, to string) {
 			data.TransferRecords[i].ProfileName = to
 		}
 	}
+}
+
+var managedProfileNameSeparators = regexp.MustCompile(`[^a-z0-9]+`)
+var managedProfileAppleEmail = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
+
+func generatedManagedProfileName(email, region string) string {
+	email = strings.TrimSpace(email)
+	if !managedProfileAppleEmail.MatchString(email) || !awsCenterRegion.MatchString(region) {
+		return ""
+	}
+	local, _, _ := strings.Cut(email, "@")
+	local = strings.Trim(managedProfileNameSeparators.ReplaceAllString(strings.ToLower(local), "-"), "-")
+	if local == "" {
+		return ""
+	}
+	switch region {
+	case "us-east-1":
+		region = "use1"
+	case "us-east-2":
+		region = "use2"
+	case "us-west-1":
+		region = "usw1"
+	case "us-west-2":
+		region = "usw2"
+	}
+	return local + "-" + region
 }

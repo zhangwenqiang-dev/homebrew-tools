@@ -1791,7 +1791,7 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 			profile.AWS.Profile = req.AWSProfileScope.Profile
 			profile.AWS.Region = req.AWSProfileScope.Region
 		}
-		identity := managedProfileEditIdentity{ID: strings.TrimSpace(req.ProfileID), legacyName: strings.TrimSpace(req.OriginalName)}
+		identity := managedProfileEditIdentity{ID: strings.TrimSpace(req.ProfileID), legacyName: strings.TrimSpace(req.OriginalName), webNamePolicy: true}
 		record, err := a.saveWebManagedProfile(r.Context(), profile, identity)
 		if errors.Is(err, errManagedProfileNameExists) || errors.Is(err, errManagedProfileMissing) || errors.Is(err, errManagedProfileAWSInUse) {
 			writeWebError(w, http.StatusConflict, err.Error())
