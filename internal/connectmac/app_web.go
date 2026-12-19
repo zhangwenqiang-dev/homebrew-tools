@@ -1792,9 +1792,13 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 			profile.AWS.Region = req.AWSProfileScope.Region
 		}
 		identity := managedProfileEditIdentity{ID: strings.TrimSpace(req.ProfileID), legacyName: strings.TrimSpace(req.OriginalName)}
-		record, err := a.MemberStore.SaveManagedProfile(profile, identity, nil)
-		if errors.Is(err, errManagedProfileNameExists) || errors.Is(err, errManagedProfileMissing) {
+		record, err := a.saveWebManagedProfile(r.Context(), profile, identity)
+		if errors.Is(err, errManagedProfileNameExists) || errors.Is(err, errManagedProfileMissing) || errors.Is(err, errManagedProfileAWSInUse) {
 			writeWebError(w, http.StatusConflict, err.Error())
+			return
+		}
+		if errors.Is(err, errManagedProfileAWSCheck) {
+			writeWebError(w, http.StatusServiceUnavailable, err.Error())
 			return
 		}
 		if err != nil {
@@ -2929,15 +2933,10 @@ func (a App) startWebAWSJob(r *http.Request, configPath, command, profileRef, ow
 	if errs := a.validateAWSProfile(profile); len(errs) > 0 {
 		return webAPIResponse{OK: false, Code: 1, Error: strings.Join(validationMessages(errs), "\n")}
 	}
-	runConfigPath, _, err := a.writeWebTempConfig(r, configPath)
-	if err != nil {
-		return webAPIResponse{OK: false, Code: 1, Error: err.Error()}
-	}
 	lifecycleOwnerEmail := ""
 	if command == "open" {
 		member, ok := a.currentWebMember(r)
 		if !ok {
-			_ = removeJobPaths([]string{runConfigPath})
 			return webAPIResponse{OK: false, Code: 1, Error: "login required"}
 		}
 		lifecycleOwnerEmail = normalizeEmail(ownerEmail)
@@ -2961,7 +2960,24 @@ func (a App) startWebAWSJob(r *http.Request, configPath, command, profileRef, ow
 		LifecycleOwnerEmail: lifecycleOwnerEmail,
 		LifecycleState:      JobLifecyclePending,
 	}
-	job, plan, err := a.prepareAWSJobForResolvedProfile(r.Context(), runConfigPath, command, profile, notify, seed, runConfigPath)
+	var job Job
+	var plan MacPlan
+	err = a.JobManager.WithProfileOperation(profile.Name, func() error {
+		latest, err := a.loadWebConfig(r, configPath)
+		if err != nil {
+			return err
+		}
+		current, err := resolveProfileRef(latest, profileRef)
+		if err != nil || managedProfileBindingChanged(profile, current) {
+			return fmt.Errorf("CM Profile 已变更，请重新生成 AWS 操作预览")
+		}
+		runConfigPath, _, err := a.writeWebTempConfig(r, configPath)
+		if err != nil {
+			return err
+		}
+		job, plan, err = a.prepareAWSJobForResolvedProfile(r.Context(), runConfigPath, command, current, notify, seed, a.JobManager.createUniqueLocked, runConfigPath)
+		return err
+	})
 	if err != nil {
 		return webAPIResponse{OK: false, Code: 1, Error: err.Error()}
 	}
@@ -3008,7 +3024,7 @@ func (a App) startAWSJobForResolvedProfile(ctx context.Context, configPath, comm
 }
 
 func (a App) startAWSJobForResolvedProfileJob(ctx context.Context, configPath, command string, profile Profile, notify bool, job Job, cleanupPaths ...string) (created Job, plan MacPlan, err error) {
-	created, plan, err = a.prepareAWSJobForResolvedProfile(ctx, configPath, command, profile, notify, job, cleanupPaths...)
+	created, plan, err = a.prepareAWSJobForResolvedProfile(ctx, configPath, command, profile, notify, job, a.JobManager.Create, cleanupPaths...)
 	if err != nil {
 		return created, plan, err
 	}
@@ -3016,7 +3032,7 @@ func (a App) startAWSJobForResolvedProfileJob(ctx context.Context, configPath, c
 	return created, plan, err
 }
 
-func (a App) prepareAWSJobForResolvedProfile(ctx context.Context, configPath, command string, profile Profile, notify bool, job Job, cleanupPaths ...string) (created Job, plan MacPlan, err error) {
+func (a App) prepareAWSJobForResolvedProfile(ctx context.Context, configPath, command string, profile Profile, notify bool, job Job, createJob func(Job) (Job, error), cleanupPaths ...string) (created Job, plan MacPlan, err error) {
 	if requiresMacCatalog(profile) {
 		a = a.withMacCatalogSelection()
 	}
@@ -3061,7 +3077,7 @@ func (a App) prepareAWSJobForResolvedProfile(ctx context.Context, configPath, co
 	}
 	job.Notify = notify
 	job.CleanupPaths = append([]string(nil), cleanupPaths...)
-	created, err = a.JobManager.Create(job)
+	created, err = createJob(job)
 	if err != nil {
 		return Job{}, MacPlan{}, err
 	}

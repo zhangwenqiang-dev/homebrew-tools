@@ -740,6 +740,7 @@ cm local-agent start</pre>
         <label class="form-check cm-intel-option align-self-end mb-0"><input id="profileFormIntelFallback" type="checkbox" class="form-check-input"><span class="form-check-label">允许 Intel fallback</span></label>
       </div>
       <div class="picker-actions modal-footer">
+        <p id="profileFormSaveError" class="w-100 mb-0 text-danger small hidden" role="alert"></p>
         <button id="cancelProfileFormBtn" class="btn btn-sm btn-outline-secondary">取消</button>
         <button id="saveProfileFormBtn" class="primary btn btn-sm btn-primary">保存</button>
       </div>
@@ -5498,6 +5499,7 @@ cm local-agent start</pre>
       state.editingManagedProfile = profile ? {id: profile.id || "", name: profile.name} : null;
       $("profileFormTitle").textContent = profile ? "编辑" : "添加";
       resetProfileForm();
+      $("profileFormSaveError").classList.add("hidden");
       $("profileFormAWSSource").required = !profile;
       if (profile) fillProfileForm(profile);
       updateProfileResourceName();
@@ -5518,6 +5520,7 @@ cm local-agent start</pre>
       state.editingManagedProfile = null;
       closeDialog($("profileFormLayer"));
       resetProfileForm();
+      $("profileFormSaveError").classList.add("hidden");
     }
 
     function resetProfileForm() {
@@ -5564,7 +5567,7 @@ cm local-agent start</pre>
       $("profileFormTypes").value = yamlList(yaml, "instance_type_priority").join(", ");
       $("profileFormSubnetsByAZ").value = yamlMap(yaml, "subnets_by_az").map((item) => item.key + "=" + item.value).join("\n");
       $("profileFormTunnelPort").value = yamlField(yaml, "local_port") || "5900";
-      $("profileFormIntelFallback").checked = yamlField(yaml, "allow_intel_fallback") !== "false";
+      $("profileFormIntelFallback").checked = yamlField(yaml, "allow_intel_fallback") === "true";
     }
 
     function yamlProfileName(yaml) {
@@ -5690,6 +5693,8 @@ cm local-agent start</pre>
 
     async function saveManagedProfile() {
       if (!isAdmin() || !$("profileFormAWSSource").reportValidity()) return;
+      const saveError = $("profileFormSaveError");
+      saveError.classList.add("hidden");
       if (!$("profileFormName").value.trim()) {
         return focusInvalidField($("profileFormName"), "Profile 名称必填");
       }
@@ -5715,7 +5720,8 @@ cm local-agent start</pre>
           })
         });
       } catch (err) {
-        showOperationError("Profile 保存失败", err);
+        saveError.textContent = sanitizedOperationMessage(err);
+        saveError.classList.remove("hidden");
         setBusy(false);
         renderSelected();
         return;

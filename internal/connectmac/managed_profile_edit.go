@@ -40,6 +40,9 @@ func (s MySQLMemberStore) SaveManagedProfile(profile Profile, identity managedPr
 func preserveManagedProfileDetails(profile *Profile, original Profile) {
 	profile.IdentityFile, profile.Sync, profile.VNC = original.IdentityFile, original.Sync, original.VNC
 	profile.AWS.Creator, profile.AWS.ShortName = original.AWS.Creator, original.AWS.ShortName
+	if profile.AWS.AMI == (AWSAMIConfig{}) && profile.AWS.Profile == original.AWS.Profile && profile.AWS.Region == original.AWS.Region {
+		profile.AWS.AMI = original.AWS.AMI
+	}
 	if profile.AWS.AccountEmail == original.AWS.AccountEmail &&
 		profile.AWS.ElasticIPAllocationID == original.AWS.ElasticIPAllocationID && original.AWS.ElasticIPOwnerTag.Key != "" {
 		profile.AWS.ElasticIPOwnerTag = original.AWS.ElasticIPOwnerTag
