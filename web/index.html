@@ -662,7 +662,7 @@ cm local-agent start</pre>
   <div id="profileFormLayer" class="picker-layer hidden" role="dialog" aria-modal="true" aria-labelledby="profileFormTitle">
     <div class="picker-card modal-content">
       <div class="section-head modal-header">
-        <h2 id="profileFormTitle" class="modal-title">添加 Profile</h2>
+        <h2 id="profileFormTitle" class="modal-title">添加</h2>
         <button id="profileFormCloseBtn" class="btn btn-sm btn-outline-secondary">关闭</button>
       </div>
       <div class="profile-form-grid modal-body">
@@ -5313,7 +5313,7 @@ cm local-agent start</pre>
 
     function openProfileForm(profile = null) {
       state.editingManagedProfile = profile?.name || "";
-      $("profileFormTitle").textContent = profile ? "编辑" : "添加 Profile";
+      $("profileFormTitle").textContent = profile ? "编辑" : "添加";
       resetProfileForm();
       if (profile) fillProfileForm(profile);
       profileFormScope = currentProfileFormScope();
