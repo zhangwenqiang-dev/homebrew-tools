@@ -15,6 +15,7 @@ import (
 )
 
 type macCatalogSource struct {
+	ID      string `json:"id,omitempty"`
 	Profile string `json:"profile"`
 	Region  string `json:"region"`
 }

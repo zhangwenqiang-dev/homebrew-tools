@@ -974,6 +974,9 @@ func (a App) loadWebConfig(r *http.Request, configPath string) (Config, error) {
 			memberEmail = member.Email
 		}
 		records, err := a.MemberStore.ListManagedProfiles(memberEmail)
+		if errors.Is(err, errManagedAWSProfileSourceMissing) {
+			return Config{}, err
+		}
 		if err != nil {
 			return cfg, nil
 		}
@@ -1703,16 +1706,17 @@ func (a App) ensureWebMemberProfileAccess(member Member, profileName string) err
 }
 
 type webManagedProfile struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	AppleEmail  string         `json:"apple_email"`
-	Region      string         `json:"region"`
-	AWSProfile  string         `json:"aws_profile"`
-	Host        string         `json:"host"`
-	Enabled     bool           `json:"enabled"`
-	ProfileYAML string         `json:"profile_yaml,omitempty"`
-	Members     []PublicMember `json:"members,omitempty"`
-	UpdatedAt   string         `json:"updated_at"`
+	AWSProfileID string         `json:"aws_profile_id,omitempty"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description"`
+	AppleEmail   string         `json:"apple_email"`
+	Region       string         `json:"region"`
+	AWSProfile   string         `json:"aws_profile"`
+	Host         string         `json:"host"`
+	Enabled      bool           `json:"enabled"`
+	ProfileYAML  string         `json:"profile_yaml,omitempty"`
+	Members      []PublicMember `json:"members,omitempty"`
+	UpdatedAt    string         `json:"updated_at"`
 }
 
 func (a App) webManagedProfilesHandler() http.HandlerFunc {
@@ -1739,14 +1743,15 @@ func (a App) webManagedProfilesHandler() http.HandlerFunc {
 				continue
 			}
 			item := webManagedProfile{
-				Name:        profile.Name,
-				Description: profile.Description,
-				AppleEmail:  profile.AWS.AccountEmail,
-				Region:      profile.AWS.Region,
-				AWSProfile:  profile.AWS.Profile,
-				Host:        profile.Host,
-				Enabled:     record.Enabled,
-				UpdatedAt:   record.UpdatedAt,
+				Name:         profile.Name,
+				Description:  profile.Description,
+				AppleEmail:   profile.AWS.AccountEmail,
+				Region:       profile.AWS.Region,
+				AWSProfile:   profile.AWS.Profile,
+				AWSProfileID: profile.AWS.ProfileSourceID,
+				Host:         profile.Host,
+				Enabled:      record.Enabled,
+				UpdatedAt:    record.UpdatedAt,
 			}
 			if includeYAML || member.Role == "admin" {
 				item.ProfileYAML = record.ProfileYAML
@@ -1767,8 +1772,9 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 			return
 		}
 		var req struct {
-			ProfileYAML  string `json:"profile_yaml"`
-			OriginalName string `json:"original_name"`
+			ProfileYAML     string            `json:"profile_yaml"`
+			OriginalName    string            `json:"original_name"`
+			AWSProfileScope *macCatalogSource `json:"aws_profile_scope"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeWebError(w, http.StatusBadRequest, "invalid json body")
@@ -1778,6 +1784,10 @@ func (a App) webManagedProfileSaveHandler() http.HandlerFunc {
 		if err != nil {
 			writeWebError(w, http.StatusBadRequest, err.Error())
 			return
+		}
+		if profile.AWS.ProfileSourceID != "" && req.AWSProfileScope != nil {
+			profile.AWS.Profile = req.AWSProfileScope.Profile
+			profile.AWS.Region = req.AWSProfileScope.Region
 		}
 		if req.OriginalName != "" {
 			records, err := a.MemberStore.ListManagedProfiles("")

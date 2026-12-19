@@ -16,8 +16,15 @@ func TestAWSProfileRegistryPersistsAndDeduplicatesCatalogSources(t *testing.T) {
 	if _, err := store.UpsertManagedProfile(profile); err != nil {
 		t.Fatal(err)
 	}
+	unregistered, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sources := awsCatalogSources(unregistered); len(sources) != 0 {
+		t.Fatalf("CM Profile alone must not register a catalog source: %v", sources)
+	}
 	entry := macCatalogSource{Profile: "cm-user", Region: "us-west-2"}
-	for _, source := range []macCatalogSource{entry, entry, {Profile: "existing", Region: "us-east-1"}} {
+	for _, source := range []macCatalogSource{entry, entry} {
 		if _, err := store.AddAWSProfileSource(source); err != nil {
 			t.Fatal(err)
 		}
@@ -30,8 +37,8 @@ func TestAWSProfileRegistryPersistsAndDeduplicatesCatalogSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []macCatalogSource{entry, {Profile: "existing", Region: "us-east-1"}}
-	if !slices.Equal(data.AWSProfiles, want) || !slices.Equal(awsCatalogSources(data), want) {
+	want := []macCatalogSource{entry}
+	if len(data.AWSProfiles) != 1 || data.AWSProfiles[0].ID == "" || !slices.Equal(awsCatalogSources(data), want) {
 		t.Fatalf("configured AWS Profiles = %v, catalog sources = %v", data.AWSProfiles, awsCatalogSources(data))
 	}
 }
@@ -40,9 +47,11 @@ func TestAWSProfileRegistryEditAndDelete(t *testing.T) {
 	store := NewMemberStore(filepath.Join(t.TempDir(), "members.json"))
 	original := macCatalogSource{Profile: "old", Region: "us-west-2"}
 	replacement := macCatalogSource{Profile: "new", Region: "us-east-1"}
-	if _, err := store.AddAWSProfileSource(original); err != nil {
+	registered, err := store.AddAWSProfileSource(original)
+	if err != nil {
 		t.Fatal(err)
 	}
+	original.ID = registered[0].ID
 	if _, err := store.AddAWSProfileSource(replacement); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +62,7 @@ func TestAWSProfileRegistryEditAndDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	sources, err := store.ChangeAWSProfileSource(original, &replacement)
-	if err != nil || !slices.Equal(sources, []macCatalogSource{replacement}) {
+	if err != nil || len(sources) != 1 || sources[0].scope() != replacement || sources[0].ID != original.ID {
 		t.Fatalf("edited sources = %v, err = %v", sources, err)
 	}
 	profile := validAWSProfile()
@@ -69,5 +78,45 @@ func TestAWSProfileRegistryEditAndDelete(t *testing.T) {
 	}
 	if _, err := store.ChangeAWSProfileSource(replacement, &original); !errors.Is(err, errAWSProfileSourceInUse) {
 		t.Fatalf("editing a referenced source: %v", err)
+	}
+}
+
+func TestManagedProfileReferencesAWSRegistryID(t *testing.T) {
+	store := NewMemberStore(filepath.Join(t.TempDir(), "members.json"))
+	scope := macCatalogSource{Profile: "registry-account", Region: "us-west-2"}
+	sources, err := store.AddAWSProfileSource(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := validAWSProfile()
+	profile.AWS.Profile, profile.AWS.Region = "", ""
+	profile.AWS.ProfileSourceID = sources[0].ID
+	record, err := store.UpsertManagedProfile(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := ParseSingleProfileYAML(record.ProfileYAML)
+	if err != nil || raw.AWS.ProfileSourceID != sources[0].ID || raw.AWS.Profile != "" || raw.AWS.Region != "" {
+		t.Fatalf("persisted profile = %+v, err = %v", raw.AWS, err)
+	}
+	records, err := store.ListManagedProfiles("")
+	if err != nil || len(records) != 1 {
+		t.Fatalf("managed records = %v, err = %v", records, err)
+	}
+	resolved, err := ParseSingleProfileYAML(records[0].ProfileYAML)
+	if err != nil || resolved.AWS.Profile != scope.Profile || resolved.AWS.Region != scope.Region ||
+		resolved.AWS.ElasticIPAllocationID != profile.AWS.ElasticIPAllocationID {
+		t.Fatalf("resolved profile = %+v, err = %v", resolved.AWS, err)
+	}
+	if _, err := store.ChangeAWSProfileSource(sources[0], nil); !errors.Is(err, errAWSProfileSourceInUse) {
+		t.Fatalf("deleting a referenced primary key: %v", err)
+	}
+	profile.AWS.Region = "us-east-1"
+	if _, err := store.UpsertManagedProfile(profile); err == nil {
+		t.Fatal("stored configuration must not silently change the scope submitted by an editor")
+	}
+	profile.AWS.ProfileSourceID = "missing"
+	if _, err := store.UpsertManagedProfile(profile); !errors.Is(err, errManagedAWSProfileSourceMissing) {
+		t.Fatalf("nonexistent primary key: %v", err)
 	}
 }

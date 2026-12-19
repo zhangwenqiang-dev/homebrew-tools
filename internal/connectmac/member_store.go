@@ -1706,6 +1706,7 @@ func (s MemberStore) RecentEvents(appleEmail string, limit int) ([]OperationEven
 }
 
 func normalizeMemberData(db *MemberData) {
+	normalizeAWSProfileIDs(db)
 	if db.Members == nil {
 		db.Members = []Member{}
 	}
@@ -2601,12 +2602,20 @@ func listManagedProfilesInStore(s memberDataStore, memberEmail string) ([]Manage
 			continue
 		}
 		if isAdmin || memberEmail == "" {
-			out = append(out, profile)
+			resolved, err := resolveManagedAWSProfile(db, profile)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, resolved)
 			continue
 		}
 		for _, access := range db.ProfileAccess {
 			if access.ProfileName == profile.Name && access.MemberID == member.ID {
-				out = append(out, profile)
+				resolved, err := resolveManagedAWSProfile(db, profile)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, resolved)
 				break
 			}
 		}
@@ -2615,6 +2624,26 @@ func listManagedProfilesInStore(s memberDataStore, memberEmail string) ([]Manage
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
 	return out, nil
+}
+
+var errManagedAWSProfileSourceMissing = errors.New("referenced AWS center configuration is missing")
+
+func resolveManagedAWSProfile(db MemberData, record ManagedProfile) (ManagedProfile, error) {
+	profile, err := ParseSingleProfileYAML(record.ProfileYAML)
+	if err != nil {
+		return record, nil
+	}
+	source, found := registeredAWSProfile(db, profile.AWS)
+	if !found {
+		if profile.AWS.ProfileSourceID != "" {
+			return ManagedProfile{}, fmt.Errorf("%w for %s", errManagedAWSProfileSourceMissing, record.Name)
+		}
+		return record, nil
+	}
+	profile.AWS.ProfileSourceID = source.ID
+	profile.AWS.Profile, profile.AWS.Region = source.Profile, source.Region
+	record.ProfileYAML = FormatProfileFile(profile)
+	return record, nil
 }
 
 func upsertManagedProfileInStore(s memberDataStore, profile Profile) (ManagedProfile, error) {
@@ -2634,6 +2663,18 @@ func upsertManagedProfileInStore(s memberDataStore, profile Profile) (ManagedPro
 	db, err := s.Load()
 	if err != nil {
 		return ManagedProfile{}, err
+	}
+	source, linked := registeredAWSProfile(db, profile.AWS)
+	if profile.AWS.ProfileSourceID != "" && !linked {
+		return ManagedProfile{}, errManagedAWSProfileSourceMissing
+	}
+	if linked {
+		if profile.AWS.ProfileSourceID != "" && profile.AWS.Region != "" &&
+			(profile.AWS.Profile != source.Profile || profile.AWS.Region != source.Region) {
+			return ManagedProfile{}, errors.New("AWS 中心配置已变更，请重新打开 Profile 表单")
+		}
+		profile.AWS.ProfileSourceID = source.ID
+		profile.AWS.Profile, profile.AWS.Region = "", ""
 	}
 	now := s.currentTime().Format(time.RFC3339)
 	record := ManagedProfile{

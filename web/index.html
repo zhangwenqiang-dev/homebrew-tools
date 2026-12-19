@@ -701,7 +701,7 @@ cm local-agent start</pre>
       <div class="profile-form-grid modal-body">
         <label class="wide">AWS 配置
           <select id="profileFormAWSSource" class="form-select form-select-sm">
-            <option value="">从 AWS 中心选择</option>
+            <option value="" disabled selected>从 AWS 中心选择</option>
           </select>
         </label>
         <p id="profileFormCatalogStatus" class="wide small text-body-secondary mb-0" role="status"></p>
@@ -1165,7 +1165,7 @@ cm local-agent start</pre>
           <div class="section-head card-header">
             <div>
               <h2>Mac 镜像目录</h2>
-              <p class="text-body-secondary small mb-0 mt-1">每天北京时间 00:00 从 AWS 同步。</p>
+              <p class="text-body-secondary small mb-0 mt-1">每天北京时间 00:00 同步 AWS 中心已登记的 AWS Profile 和 Region。</p>
             </div>
             <input id="macCatalogSearch" type="search" class="form-control form-control-sm cm-catalog-search"
               aria-label="搜索 AWS Profile、Region、机型、macOS、Xcode 或 AMI" aria-controls="macCatalogRecords"
@@ -5307,7 +5307,7 @@ cm local-agent start</pre>
       runAPITokenAction("delete", state.selectedTokenSelf, state.selectedTokenEmail);
     }
 
-    let profileFormScope = {profile: "", region: ""};
+    let profileFormScope = {id: "", profile: "", region: ""};
     let profileCatalogLoadError = false;
     let profileDefaultsRequest;
     let profileDefaultsTimer;
@@ -5411,15 +5411,16 @@ cm local-agent start</pre>
 
     function renderProfileFormAWSSources() {
       const select = $("profileFormAWSSource");
-      const {profile, region} = profileFormScope;
-      const current = profile || region ? JSON.stringify([profile, region]) : "";
-      const choices = awsCenterSources.map((source) => [source.profile || "", source.region]);
-      const values = new Set(choices.map((pair) => JSON.stringify(pair)));
-      if (current && !values.has(current)) choices.push([profile, region]);
+      const {id, profile, region} = profileFormScope;
+      const current = id || (profile || region ? "__existing__" : "");
+      const choices = [...awsCenterSources];
+      if (current && !choices.some((source) => source.id === current)) {
+        choices.push({id: current, profile, region});
+      }
       const placeholder = awsCenterLoaded && !awsCenterSources.length ? "请先在 AWS 中心添加配置" : "从 AWS 中心选择";
-      select.innerHTML = '<option value="">' + placeholder + '</option>' + choices.map(([name, region]) =>
-        '<option value="' + escapeAttr(JSON.stringify([name, region])) + '">' +
-        escapeHTML((name || "默认凭据") + " · " + (region || "未设置 Region")) + '</option>').join("");
+      select.innerHTML = '<option value="" disabled>' + placeholder + '</option>' + choices.map((source) =>
+        '<option value="' + escapeAttr(source.id) + '">' +
+        escapeHTML((source.profile || "默认凭据") + " · " + (source.region || "未设置 Region")) + '</option>').join("");
       select.value = current;
     }
 
@@ -5474,17 +5475,21 @@ cm local-agent start</pre>
 
     function updateProfileFormScope() {
       const selection = $("profileFormAWSSource").value;
-      const [profile, region] = selection ? JSON.parse(selection) : ["", ""];
-      const changed = profile !== profileFormScope.profile || region !== profileFormScope.region;
-      if (!changed) return;
-      if (profileFormScope.profile || profileFormScope.region) {
+      const next = awsCenterSources.find((source) => source.id === selection);
+      if (!next) {
+        renderProfileFormAWSSources();
+        return;
+      }
+      const scopeChanged = next.profile !== profileFormScope.profile || next.region !== profileFormScope.region;
+      if (!scopeChanged && next.id === profileFormScope.id) return;
+      if (scopeChanged && (profileFormScope.profile || profileFormScope.region)) {
         $("profileFormScopeNotice").classList.remove("hidden");
         autoFilledEIP = {};
         for (const key of ["Host", "KeyName", "SecurityGroup", "Subnet", "EIPAllocation", "EIPPublic", "AZs", "Types", "SubnetsByAZ"]) {
           $("profileForm" + key).value = "";
         }
       }
-      profileFormScope = {profile, region};
+      profileFormScope = {...next};
       renderProfileFormChoices();
       void lookupProfileDefaults();
     }
@@ -5493,6 +5498,7 @@ cm local-agent start</pre>
       state.editingManagedProfile = profile?.name || "";
       $("profileFormTitle").textContent = profile ? "编辑" : "添加";
       resetProfileForm();
+      $("profileFormAWSSource").required = !profile;
       if (profile) fillProfileForm(profile);
       updateProfileResourceName();
       $("profileFormScopeNotice").classList.add("hidden");
@@ -5515,7 +5521,7 @@ cm local-agent start</pre>
     }
 
     function resetProfileForm() {
-      profileFormScope = {profile: "", region: ""};
+      profileFormScope = {id: "", profile: "", region: ""};
       generatedProfileResourceName = "";
       stopProfileDefaultsLookup();
       $("profileFormAZChoice").open = false;
@@ -5544,6 +5550,7 @@ cm local-agent start</pre>
       $("profileFormUser").value = yamlField(yaml, "user") || "ec2-user";
       $("profileFormHost").value = profile.host || yamlField(yaml, "host");
       profileFormScope = {
+        id: profile.aws_profile_id || yamlField(yaml, "profile_source_id"),
         profile: (profile.aws_profile || yamlField(yaml, "profile")).trim(),
         region: (profile.region || yamlField(yaml, "region")).trim(),
       };
@@ -5630,7 +5637,7 @@ cm local-agent start</pre>
       const description = $("profileFormDescription").value.trim() || (apple ? "苹果账号：" + apple : "");
       const user = $("profileFormUser").value.trim();
       const host = $("profileFormHost").value.trim();
-      const {profile: awsProfile, region} = profileFormScope;
+      const {id: awsProfileID, profile: awsProfile, region} = profileFormScope;
       if (!name || !apple) throw new Error("Profile 名称和 Apple 邮箱必填");
       const lines = ["profiles:", "  " + name + ":"];
       const add = (indent, key, value) => { if (String(value || "").trim()) lines.push(indent + key + ": " + yamlQuote(String(value).trim())); };
@@ -5638,8 +5645,12 @@ cm local-agent start</pre>
       add("    ", "user", user);
       add("    ", "host", host);
       lines.push("    aws:");
-      add("      ", "profile", awsProfile);
-      add("      ", "region", region);
+      if (awsProfileID) {
+        add("      ", "profile_source_id", awsProfileID);
+      } else {
+        add("      ", "profile", awsProfile);
+        add("      ", "region", region);
+      }
       add("      ", "resource_name", $("profileFormResourceName").value);
       add("      ", "account_email", apple);
       add("      ", "key_name", $("profileFormKeyName").value);
@@ -5678,7 +5689,7 @@ cm local-agent start</pre>
     }
 
     async function saveManagedProfile() {
-      if (!isAdmin()) return;
+      if (!isAdmin() || !$("profileFormAWSSource").reportValidity()) return;
       if (!$("profileFormName").value.trim()) {
         return focusInvalidField($("profileFormName"), "Profile 名称必填");
       }
@@ -5696,7 +5707,11 @@ cm local-agent start</pre>
       try {
         await api("/api/managed-profile/save", {
           method: "POST",
-          body: JSON.stringify({ profile_yaml: profileYAML, original_name: state.editingManagedProfile })
+          body: JSON.stringify({
+            profile_yaml: profileYAML,
+            original_name: state.editingManagedProfile,
+            aws_profile_scope: profileFormScope.id ? {profile: profileFormScope.profile, region: profileFormScope.region} : null,
+          })
         });
       } catch (err) {
         showOperationError("Profile 保存失败", err);

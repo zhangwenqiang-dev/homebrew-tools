@@ -55,6 +55,8 @@ type VNCConfig struct {
 }
 
 type AWSConfig struct {
+	ProfileSourceID string
+
 	Profile               string
 	Region                string
 	ShortName             string
@@ -975,6 +977,8 @@ func applyAWSField(p *Profile, line string) error {
 		return err
 	}
 	switch key {
+	case "profile_source_id":
+		p.AWS.ProfileSourceID = value
 	case "profile":
 		p.AWS.Profile = value
 	case "region":

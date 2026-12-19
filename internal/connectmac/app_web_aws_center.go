@@ -1,6 +1,7 @@
 package connectmac
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -25,35 +26,58 @@ func normalizeAWSProfileSource(source *macCatalogSource) bool {
 		len(source.Region) <= 48 && awsCenterRegion.MatchString(source.Region)
 }
 
-func awsCatalogSources(data MemberData) []macCatalogSource {
-	sources := make(map[macCatalogSource]struct{})
+func normalizeAWSProfileIDs(data *MemberData) {
+	for index := range data.AWSProfiles {
+		source := &data.AWSProfiles[index]
+		if source.ID == "" {
+			// Legacy registrations keep a stable identifier across read-only loads.
+			source.ID = "legacy-" + base64.RawURLEncoding.EncodeToString([]byte(source.Profile+"\x00"+source.Region))
+		}
+	}
+}
+
+func (source macCatalogSource) scope() macCatalogSource {
+	return macCatalogSource{Profile: source.Profile, Region: source.Region}
+}
+
+func awsCenterProfiles(data MemberData) []macCatalogSource {
+	profiles := make([]macCatalogSource, 0, len(data.AWSProfiles))
+	seen := make(map[macCatalogSource]struct{})
 	for _, source := range data.AWSProfiles {
-		if source.Region != "" {
-			sources[source] = struct{}{}
-		}
-	}
-	for _, record := range data.Profiles {
-		if !record.Enabled {
+		if _, exists := seen[source.scope()]; source.Region == "" || exists {
 			continue
 		}
-		profile, err := ParseSingleProfileYAML(record.ProfileYAML)
-		if err != nil || strings.TrimSpace(profile.AWS.Region) == "" {
-			continue
-		}
-		source := macCatalogSource{Profile: strings.TrimSpace(profile.AWS.Profile), Region: strings.TrimSpace(profile.AWS.Region)}
-		sources[source] = struct{}{}
+		seen[source.scope()] = struct{}{}
+		profiles = append(profiles, source)
 	}
-	result := make([]macCatalogSource, 0, len(sources))
-	for source := range sources {
-		result = append(result, source)
-	}
-	slices.SortFunc(result, func(a, b macCatalogSource) int {
+	slices.SortFunc(profiles, func(a, b macCatalogSource) int {
 		if order := strings.Compare(a.Profile, b.Profile); order != 0 {
 			return order
 		}
 		return strings.Compare(a.Region, b.Region)
 	})
-	return result
+	return profiles
+}
+
+func awsCatalogSources(data MemberData) []macCatalogSource {
+	sources := awsCenterProfiles(data)
+	for i := range sources {
+		sources[i] = sources[i].scope()
+	}
+	return sources
+}
+
+func registeredAWSProfile(data MemberData, profile AWSConfig) (macCatalogSource, bool) {
+	for _, source := range data.AWSProfiles {
+		if profile.ProfileSourceID != "" {
+			if source.ID == profile.ProfileSourceID {
+				return source, true
+			}
+		} else if profile.Region != "" && source.Region == profile.Region && source.Profile == profile.Profile {
+			return source, true
+		}
+	}
+	return macCatalogSource{}, false
 }
 
 func (a App) webAWSProfilesHandler() http.HandlerFunc {
@@ -70,7 +94,7 @@ func (a App) webAWSProfilesHandler() http.HandlerFunc {
 			var data MemberData
 			data, err = a.MemberStore.Load()
 			if err == nil {
-				sources = awsCatalogSources(data)
+				sources = awsCenterProfiles(data)
 			}
 		case http.MethodPost:
 			var request struct {
@@ -132,13 +156,18 @@ func addAWSProfileSourceInStore(store memberDataStore, source macCatalogSource) 
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Contains(data.AWSProfiles, source) {
+	if !slices.Contains(awsCatalogSources(data), source.scope()) {
+		id, err := randomToken(16)
+		if err != nil {
+			return nil, err
+		}
+		source.ID = "aws-" + id
 		data.AWSProfiles = append(data.AWSProfiles, source)
 		if err := store.Save(data); err != nil {
 			return nil, err
 		}
 	}
-	return awsCatalogSources(data), nil
+	return awsCenterProfiles(data), nil
 }
 
 func (s MemberStore) ChangeAWSProfileSource(original macCatalogSource, replacement *macCatalogSource) ([]macCatalogSource, error) {
@@ -160,30 +189,35 @@ func changeAWSProfileSourceInStore(store memberDataStore, original macCatalogSou
 	if err != nil {
 		return nil, err
 	}
-	if replacement != nil && *replacement == original && slices.Contains(awsCatalogSources(data), original) {
-		return awsCatalogSources(data), nil
+	index := slices.IndexFunc(data.AWSProfiles, func(source macCatalogSource) bool {
+		return source.scope() == original.scope() && (original.ID == "" || source.ID == original.ID)
+	})
+	if index < 0 {
+		return nil, errAWSProfileSourceMissing
+	}
+	stored := data.AWSProfiles[index]
+	if replacement != nil && replacement.scope() == stored.scope() {
+		return awsCenterProfiles(data), nil
 	}
 	for _, record := range data.Profiles {
 		profile, err := ParseSingleProfileYAML(record.ProfileYAML)
-		if err == nil && strings.TrimSpace(profile.AWS.Profile) == original.Profile &&
-			strings.TrimSpace(profile.AWS.Region) == original.Region {
+		source, found := registeredAWSProfile(data, profile.AWS)
+		if err == nil && found && source.ID == stored.ID {
 			return nil, errAWSProfileSourceInUse
 		}
-	}
-	index := slices.Index(data.AWSProfiles, original)
-	if index < 0 {
-		return nil, errAWSProfileSourceMissing
 	}
 	if replacement == nil {
 		data.AWSProfiles = slices.Delete(data.AWSProfiles, index, index+1)
 	} else {
-		if slices.Contains(awsCatalogSources(data), *replacement) {
+		if slices.Contains(awsCatalogSources(data), replacement.scope()) {
 			return nil, errAWSProfileSourceExists
 		}
-		data.AWSProfiles[index] = *replacement
+		updated := replacement.scope()
+		updated.ID = stored.ID
+		data.AWSProfiles[index] = updated
 	}
 	if err := store.Save(data); err != nil {
 		return nil, err
 	}
-	return awsCatalogSources(data), nil
+	return awsCenterProfiles(data), nil
 }

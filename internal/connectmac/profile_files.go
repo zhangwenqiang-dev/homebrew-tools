@@ -278,6 +278,7 @@ func writeAWSYAML(b *strings.Builder, aws AWSConfig, indent string) {
 		return
 	}
 	fmt.Fprintf(b, "%saws:\n", indent)
+	writeStringField(b, indent+"  ", "profile_source_id", aws.ProfileSourceID)
 	writeStringField(b, indent+"  ", "profile", aws.Profile)
 	writeStringField(b, indent+"  ", "region", aws.Region)
 	writeStringField(b, indent+"  ", "short_name", aws.ShortName)
@@ -318,7 +319,7 @@ func writeAWSYAML(b *strings.Builder, aws AWSConfig, indent string) {
 }
 
 func emptyAWSConfig(aws AWSConfig) bool {
-	return aws.Profile == "" && aws.Region == "" && aws.AccountEmail == "" &&
+	return aws.ProfileSourceID == "" && aws.Profile == "" && aws.Region == "" && aws.AccountEmail == "" &&
 		aws.KeyName == "" && aws.SecurityGroupID == "" && aws.ElasticIPAllocationID == ""
 }
 
