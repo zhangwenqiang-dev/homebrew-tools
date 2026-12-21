@@ -944,6 +944,9 @@ const state = {
   syncHistory: [],
   syncPollUnavailable: {}
 };
+const startingTransfers = new Set();
+const transferAgentRequest = localAgentAPI;
+function transferFailureStepLabel(step) { return step; }
 let sequence = [];
 function newLocalRequestID() { throw new Error("client request ID must not be authoritative"); }
 async function recordLocalIntent(profile, operation) {

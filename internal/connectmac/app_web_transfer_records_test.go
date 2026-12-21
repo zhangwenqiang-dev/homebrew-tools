@@ -515,6 +515,10 @@ const state = {
   syncPollUnavailable: {},
   busy: false
 };
+const startingTransfers = new Set();
+const window = {setTimeout: fn => setTimeout(fn, 10), clearTimeout};
+` + extractWebSource(t, html, "function createAbortScope(", "\n    async function api(") + "\n" + extractWebSource(t, html, "async function transferAgentRequest(", "\n    async function ensureLocalHostKey(") + `
+let hangCheck = false;
 let persistResult = false;
 let checkFails = false;
 let startResponseLost = false;
@@ -540,8 +544,9 @@ async function recordLocalIntent(profileName, operation) {
   return {data:{request_id:"server-" + operation + "-request"}};
 }
 async function ensureLocalHostKey() {}
-async function localAgentAPI(path) {
+async function localAgentAPI(path, options) {
   if (path === "/sync/check") {
+    if (hangCheck) return new Promise((_,reject) => options.signal.addEventListener("abort",()=>reject(options.signal.reason)));
     if (checkFails) throw new Error("unwritable destination");
     return {ok:true};
   }
@@ -583,7 +588,13 @@ assert.equal(presentations, 1);
 startResponseLost = true;
 await runSync("pull");
 assert.equal(reloads, 1);
+assert.equal(startingTransfers.size, 0);
 assert.equal(failures, 1);
+hangCheck = true;
+await runSync("pull");
+assert.equal(failures, 2);
+assert.equal(starts, 3);
+assert.equal(startingTransfers.size, 0);
 assert.equal(state.busy, false);
 `
 	scriptPath := filepath.Join(t.TempDir(), "fast-transfer.mjs")

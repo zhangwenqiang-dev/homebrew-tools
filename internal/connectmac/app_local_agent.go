@@ -1629,7 +1629,7 @@ func (a App) localAgentTransferHandler(direction string) http.HandlerFunc {
 			writeWebError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		job, err := a.startLocalAgentTransfer(req, direction, requestID)
+		job, err := a.startLocalAgentTransfer(r.Context(), req, direction, requestID)
 		if err != nil {
 			writeWebJSON(w, webAPIResponse{OK: false, Code: 1, Error: err.Error()})
 			return
@@ -1638,7 +1638,7 @@ func (a App) localAgentTransferHandler(direction string) http.HandlerFunc {
 	}
 }
 
-func (a App) startLocalAgentTransfer(req localAgentRequest, direction, requestID string) (LocalTransferJob, error) {
+func (a App) startLocalAgentTransfer(parent context.Context, req localAgentRequest, direction, requestID string) (LocalTransferJob, error) {
 	if a.LocalTransfers == nil {
 		return LocalTransferJob{}, fmt.Errorf("local transfer manager is not configured")
 	}
@@ -1662,12 +1662,15 @@ func (a App) startLocalAgentTransfer(req localAgentRequest, direction, requestID
 			return LocalTransferJob{}, err
 		}
 	}
-	ctx := withOperationContext(context.Background(), OperationContext{RequestID: requestID, Source: "web-local"})
+	startup, cancel := context.WithTimeout(parent, 25*time.Second)
+	defer cancel()
+	ctx := withOperationContext(startup, OperationContext{RequestID: requestID, Source: "web-local"})
 	if _, err := a.requireCurrentHostKey(ctx, profile); err != nil {
 		return LocalTransferJob{}, err
 	}
 
-	rsyncOptions := DetectRsyncOptions(context.Background(), a.Runner)
+	rsyncOptions := DetectRsyncOptions(ctx, a.Runner)
+	rsyncOptions.TransferSSH = transferSSHOptions(profile)
 	var rsyncArgs []string
 	switch direction {
 	case "push":
@@ -1690,6 +1693,7 @@ func (a App) startLocalAgentTransfer(req localAgentRequest, direction, requestID
 		if remotePath == "" {
 			remotePath = "~/Downloads/"
 		}
+		rsyncOptions.NoCompress = compressedTransferFile(localPath)
 		rsyncArgs, err = RsyncPushArgsWithOptions(profile, localPath, remotePath, mergeSyncFilters(profile.Sync.Push, SyncFilters{}), rsyncOptions)
 	case "pull":
 		remotePath := strings.TrimSpace(req.RemotePath)
@@ -1706,6 +1710,7 @@ func (a App) startLocalAgentTransfer(req localAgentRequest, direction, requestID
 			}
 		}
 		if err == nil {
+			rsyncOptions.NoCompress = compressedTransferFile(remotePath)
 			rsyncArgs, err = RsyncPullArgsWithOptions(profile, remotePath, localPath, mergeSyncFilters(profile.Sync.Pull, SyncFilters{}), rsyncOptions)
 		}
 	default:
@@ -1718,6 +1723,10 @@ func (a App) startLocalAgentTransfer(req localAgentRequest, direction, requestID
 	progressMode := LocalTransferProgressEstimated
 	if rsyncOptions.Progress2 {
 		progressMode = LocalTransferProgressTotal
+	}
+	// The startup deadline must not cancel an accepted background transfer.
+	if err := ctx.Err(); err != nil {
+		return LocalTransferJob{}, fmt.Errorf("传输启动超时或已取消: %w", err)
 	}
 	job, err := a.LocalTransfers.StartWithOptions(strings.TrimSpace(req.TransferID), profileName, direction, progressMode, func(event LocalTransferEvent) {
 		a.writeLocalTransferEventWithRequest(event, requestID)

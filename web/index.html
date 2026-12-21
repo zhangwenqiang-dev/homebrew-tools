@@ -1413,6 +1413,7 @@ cm local-agent start</pre>
       (closers[layer?.id] || (() => closeDialog(layer)))();
     }
 
+    const startingTransfers = new Set();
     const transferMissingGraceMS = 10000;
     const transferMissingReloadDelayMS = 3000;
     const transferMissingMaxReloads = 4;
@@ -1684,6 +1685,7 @@ cm local-agent start</pre>
 
     async function recordLocalIntent(profile, operation) {
       return api("/api/local-intent", {
+        timeoutMs: operation === "transfer" ? 20000 : 0,
         method: "POST",
         body: JSON.stringify({ profile, operation })
       });
@@ -1878,8 +1880,20 @@ cm local-agent start</pre>
       };
     }
 
-    async function ensureLocalHostKey(profileName, requestID) {
-      const checked = await localAgentAPI("/host-key/check", {
+    async function transferAgentRequest(path, options) {
+      const scope = createAbortScope(options.signal, 30000);
+      try {
+        return await localAgentAPI(path, { ...options, signal: scope.signal });
+      } catch (err) {
+        if (scope.timedOut()) throw new Error("本机代理响应超时，请检查代理连接");
+        throw err;
+      } finally {
+        scope.cleanup();
+      }
+    }
+
+    async function ensureLocalHostKey(profileName, requestID, request = localAgentAPI) {
+      const checked = await request("/host-key/check", {
         method: "POST",
         body: JSON.stringify(localAgentPayload(profileName)),
         requestID
@@ -1897,7 +1911,7 @@ cm local-agent start</pre>
       if (!window.confirm("SSH 主机指纹" + action + "：\n\n" + fingerprintText + "\n\n确认以上全部指纹属于目标 Mac 后继续。")) {
         throw new Error("已取消 SSH 主机指纹确认。");
       }
-      await localAgentAPI("/host-key/fix", {
+      await request("/host-key/fix", {
         method: "POST",
 		body: JSON.stringify(localAgentPayload(profileName, { confirm: true, host_key_fingerprints: fingerprints, host_key_challenge: challenge })),
         requestID
@@ -4130,7 +4144,8 @@ cm local-agent start</pre>
       const result = await api("/api/transfer-record/update", {
         method: "POST",
         body: JSON.stringify(body),
-        signal: options.signal
+        signal: options.signal,
+        timeoutMs: 15000
       });
       if (options.isCurrent && !options.isCurrent()) return null;
       state.transferMilestones[transferID] = milestoneKey;
@@ -4391,6 +4406,7 @@ cm local-agent start</pre>
     }
 
     function confirmMissingTransferRecord(profile, record) {
+      if (startingTransfers.has(record?.id)) return;
       if (!profile || !record?.id || transferTerminal(record.status)) return;
       let missing = state.transferMissingConfirmations[record.id];
       if (!missing) {
@@ -4943,36 +4959,42 @@ cm local-agent start</pre>
       let record = null;
       let job = null;
       let step = "agent";
+      function showStep(next) {
+        step = next;
+        $("loadingTitle").textContent = label + " · " + transferFailureStepLabel(step) + "…";
+      }
       let requestID = "";
       try {
         if (!state.localAgent.online) {
           throw new Error("本机代理未启动，请先运行 cm local-agent");
         }
-        step = "record";
+        showStep("record");
         const created = await api("/api/transfer-record/start", {
+          timeoutMs: 20000,
           method: "POST",
           body: JSON.stringify({ profile: p.name, direction, local_path: payload.local_path, remote_path: payload.remote_path })
         });
         record = created.data?.record;
         if (!record?.id) throw new Error("传输记录创建响应无效");
+        startingTransfers.add(record.id);
         state.syncHistory.unshift(record);
         renderSyncHistory();
         payload.transfer_id = record.id;
-        step = "intent";
+        showStep("intent");
         const intent = await recordLocalIntent(p.name, "transfer");
         requestID = String(intent?.data?.request_id || "");
         if (!requestID) throw new Error("服务端未返回本机操作请求标识");
-        step = "host_key";
-        await ensureLocalHostKey(p.name, requestID);
-        step = "preflight";
+        showStep("host_key");
+        await ensureLocalHostKey(p.name, requestID, transferAgentRequest);
+        showStep("preflight");
         setStatus("正在检查传输路径和 SSH 连接...");
-        await localAgentAPI("/sync/check", {
+        await transferAgentRequest("/sync/check", {
           method: "POST",
           body: JSON.stringify(localAgentPayload(p.name, { ...payload, direction })),
           requestID
         });
-        step = "start";
-        const body = await localAgentAPI("/sync/" + direction, {
+        showStep("start");
+        const body = await transferAgentRequest("/sync/" + direction, {
           method: "POST",
           body: JSON.stringify(localAgentPayload(p.name, payload)),
           requestID
@@ -5010,6 +5032,7 @@ cm local-agent start</pre>
           // A lost start response is not proof that rsync did not start.
           if (step === "start" && (typeof err?.status !== "number" || err.status >= 500)) {
             showOperationError(label + "启动结果待确认", err);
+            startingTransfers.delete(record.id);
             void loadSyncJobs(p.name);
             return;
           }
@@ -5017,6 +5040,7 @@ cm local-agent start</pre>
         }
         showOperationError(label + "失败 · " + transferFailureStepLabel(err?.transferStep || step), err);
       } finally {
+        if (record?.id) startingTransfers.delete(record.id);
         if (state.busy) setBusy(false);
         renderProfiles();
         renderSelected();

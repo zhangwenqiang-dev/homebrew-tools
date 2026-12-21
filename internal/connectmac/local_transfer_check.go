@@ -81,7 +81,7 @@ func (a App) checkLocalTransfer(ctx context.Context, req localAgentRequest, dire
 		return "ssh", err
 	}
 	target := args[len(args)-2]
-	args = append([]string{"-n", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"}, args[:len(args)-2]...)
+	args = append(append([]string{"-n", "-T"}, transferSSHOptions(profile)...), args[:len(args)-2]...)
 	args = append(args, "--", target, command)
 	if err := a.Runner.RunForeground(ctx, args); err != nil {
 		var exit interface{ ExitCode() int }

@@ -5622,7 +5622,7 @@ func TestAppWebTransferStartContract(t *testing.T) {
 	fn := extractWebSource(t, html, "async function runSync(direction)", "\n    function terminalSetStatus(text)")
 
 	recordStart := `await api("/api/transfer-record/start", {`
-	localStart := `await localAgentAPI("/sync/" + direction, {`
+	localStart := `await transferAgentRequest("/sync/" + direction, {`
 	saveJob := `const savedJob = storeSyncJob(key, job);`
 	pollJob := `scheduleSyncPoll(savedJob);`
 	bind := `await updateTransferRecord(record.id, savedJob, true)`

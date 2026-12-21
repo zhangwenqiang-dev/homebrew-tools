@@ -13,8 +13,10 @@ import (
 const connectMacRsyncEnv = "CONNECTMAC_RSYNC"
 
 type RsyncOptions struct {
-	Path      string
-	Progress2 bool
+	Path        string
+	Progress2   bool
+	TransferSSH []string
+	NoCompress  bool
 }
 
 func RemoteTarget(profile Profile, path string) string {
@@ -64,6 +66,9 @@ func RsyncPullArgsWithOptions(profile Profile, remotePath, localDir string, filt
 		return nil, err
 	}
 	args := rsyncBaseArgs(options)
+	if len(options.TransferSSH) > 0 {
+		sshCommand += " " + strings.Join(options.TransferSSH, " ")
+	}
 	args = append(args, "-e", sshCommand)
 	args = appendRsyncFilters(args, filters)
 	args = append(args, RemoteTarget(profile, EscapeRemotePath(remotePath)), localDir)
@@ -85,6 +90,9 @@ func RsyncPushArgsWithOptions(profile Profile, localPath, remoteDir string, filt
 	}
 	remoteDir = NormalizeRemotePath(remoteDir)
 	args := rsyncBaseArgs(options)
+	if len(options.TransferSSH) > 0 {
+		sshCommand += " " + strings.Join(options.TransferSSH, " ")
+	}
 	args = append(args, "-e", sshCommand)
 	args = appendRsyncFilters(args, filters)
 	args = append(args, localPath, RemoteTarget(profile, EscapeRemotePath(remoteDir)))
@@ -102,11 +110,25 @@ func strictRsyncSSHCommand(keyPath string) (string, error) {
 		" -o IdentitiesOnly=yes", nil
 }
 
-func rsyncBaseArgs(options RsyncOptions) []string {
-	if options.Progress2 {
-		return []string{"-avz", "--partial", "--info=progress2"}
+// A directory may contain both source and binary files. Keep normal
+// compression for mixed trees and avoid an extra directory scan.
+func compressedTransferFile(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".ipa", ".zip", ".gz", ".tgz", ".xz", ".bz2", ".zst", ".7z", ".rar", ".dmg", ".apk", ".aab", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".mp3", ".mp4", ".mov", ".m4a", ".m4v":
+		return true
 	}
-	return []string{"-avzP"}
+	return false
+}
+
+func rsyncBaseArgs(options RsyncOptions) []string {
+	flags := "-av"
+	if !options.NoCompress {
+		flags += "z"
+	}
+	if options.Progress2 {
+		return []string{flags, "--partial", "--info=progress2"}
+	}
+	return []string{flags + "P"}
 }
 
 func defaultRsyncCommandPath() string {
