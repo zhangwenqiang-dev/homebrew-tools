@@ -902,6 +902,7 @@ cm local-agent start</pre>
               <div id="workbenchTaskPanel" class="workbench-task-panel">
                 <div class="workbench-task-head">
                   <h2>运行进度</h2>
+                  <button id="taskLogBtn" class="btn btn-sm btn-outline-secondary ms-auto hidden">查看日志</button>
                   <button id="eventsBtn" class="btn btn-sm btn-outline-secondary">事件</button>
                   <span id="eventsBtnReason" class="visually-hidden"></span>
                 </div>
@@ -1259,7 +1260,7 @@ cm local-agent start</pre>
     </div>
   </div>
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
-  <script src="assets/connectmac-workbench.js?v=3"></script>
+  <script src="assets/connectmac-workbench.js?v=4"></script>
   <script>
     const state = { profiles: [], members: [], managedProfiles: [], reminders: {}, profileOwners: {}, confirmOpenOwners: {}, statuses: {}, jobs: [], selected: "", selectedMemberProfileEmail: "", selectedMemberPasswordEmail: "", editingMemberEmail: "", editingManagedProfile: null, selectedTokenEmail: "", selectedTokenSelf: false, view: "profilesView", userViewMode: "personal", statusRefreshRequests: new Map(), terminalConnectedProfiles: new Set(), busy: false, autoReleaseSubmitting: false, pendingAutoRelease: null, auth: null, challenge: null, accountChallenge: null, settings: {}, clientConfig: { user_api: "" }, localAgent: { secureURL: "https://127.0.0.1:18765", legacyURL: "http://127.0.0.1:18765", url: "", online: false, errorReason: "" }, localAgentMonitor: null, pendingAWS: null, eventItems: [], eventCursor: "", eventProfile: "", eventIncludeSystem: false, syncHistory: [], syncHistoryGenerations: {}, transferMilestones: {}, transferMissingConfirmations: {}, pendingTerminalSyncs: {}, terminalSyncGeneration: 0, terminalSyncRequests: new Set(), syncJobs: {}, syncLoadedJobs: {}, syncJobsLoading: {}, syncJobsGenerations: {}, syncJobsRequests: {}, syncViewGeneration: 0, syncPollTimers: {}, syncPollRequests: {}, syncPollUnavailable: {}, picker: { target: "", path: "", parent: "", entries: [] }, terminal: { socket: null, profile: "", manualClose: false, returnOnClose: false, connectionGeneration: 0, buffer: "", xterm: null, xtermReady: false, xtermMissingWarned: false } };
     const dialogTriggers = new WeakMap();
@@ -3043,7 +3044,14 @@ cm local-agent start</pre>
       const reminder = p ? state.reminders[p.name] : null;
       const model = renderWorkbench(p, status, reminder);
       const task = ConnectMacWorkbench.activeLifecycleTask(state.jobs, p?.name || "");
-      $("workbenchEmptyTask").textContent = ConnectMacWorkbench.lifecycleResult?.(state.jobs, p?.name) || "暂无后台任务";
+      const result = ConnectMacWorkbench.lifecycleResult?.(state.jobs, p?.name);
+      const taskID = task?.id || (result && ConnectMacWorkbench.latestLifecycleJob?.(state.jobs, p?.name)?.id);
+      $("taskLogBtn").classList.toggle("hidden", !taskID);
+      $("taskLogBtn").onclick = () => {
+        $("technicalDetails").open = true;
+        loadJobLog(taskID);
+      };
+      $("workbenchEmptyTask").textContent = result || "暂无后台任务";
       $("workbenchEmptyTask").classList.toggle("hidden", !!task);
       $("workbenchActiveTask").classList.toggle("hidden", !task);
       $("workbenchActiveTask").setAttribute("aria-busy", String(!!task?.running));

@@ -112,7 +112,7 @@
     const lifecycleState = String(job.lifecycle_state || job.lifecycleState || "").trim();
     const destroying = job.type === "aws-destroy";
     let label = destroying ? "正在释放 AWS Mac" : "正在打开 AWS Mac";
-    if (lifecycleState === "waiting") {
+    if (lifecycleState === "waiting" && !(destroying && job.status === "running" && phaseLabel(job))) {
       label = destroying ? "等待 Dedicated Host 可释放" : "等待 Mac 状态检查";
     } else if (phaseLabel(job)) {
       label = (destroying ? "释放 · " : "打开 · ") + phaseLabel(job);
@@ -145,11 +145,15 @@
       activeLifecycleTask(jobs, profileName)?.canContinueRelease === true;
   }
 
-  function lifecycleResult(jobs, profileName) {
+  function latestLifecycleJob(jobs, profileName) {
     if (!profileName || !Array.isArray(jobs)) return "";
-    const job = jobs.filter((item) => item.profile === profileName &&
+    return jobs.filter((item) => item.profile === profileName &&
       (item.type === "aws-open" || item.type === "aws-destroy") &&
       item.lifecycle_state !== "superseded").sort(newestLifecycleJobFirst)[0];
+  }
+
+  function lifecycleResult(jobs, profileName) {
+    const job = latestLifecycleJob(jobs, profileName);
     if (!job) return "";
     const destroying = job.type === "aws-destroy";
     if (job.lifecycle_state === "finalized") return destroying ? "释放完成，固定 EIP 已保留" : "";
@@ -280,6 +284,7 @@
   window.ConnectMacWorkbench = {
     activeLifecycleTask: activeLifecycleTask,
     canContinueRelease: canContinueRelease,
+    latestLifecycleJob,
     lifecycleResult: lifecycleResult,
     effectiveState: effectiveState,
     buildActionModel: buildActionModel,
