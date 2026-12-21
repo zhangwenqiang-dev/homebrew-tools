@@ -108,6 +108,21 @@ func (a App) runAWSProfileCommand(ctx context.Context, cfg Config, command, prof
 	if profile.Name != profileRef {
 		fmt.Fprintf(a.Out, "Resolved Apple account %s -> profile %s\n", profileRef, profile.Name)
 	}
+	if command == "open" {
+		op := operationContextFrom(ctx)
+		if op.Source == "" || op.Source == "cli" {
+			if job := operationContextFromJobEnvironment(); job.JobID != "" {
+				op = job
+			}
+		}
+		if op.Source == "web" {
+			profile.AWS.Creator = strings.TrimSpace(op.Actor.MemberName)
+			if confirm && profile.AWS.Creator == "" {
+				fmt.Fprintln(a.Err, "当前登录账号缺少姓名，无法开启 Mac")
+				return 1
+			}
+		}
+	}
 	if (command == "open" || command == "create" || command == "adopt" || command == "adopt-host" || command == "launch-on-host") && confirm {
 		var creatorOK bool
 		profile, creatorOK = a.promptMissingAWSCreator(profile)

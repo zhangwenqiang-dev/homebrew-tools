@@ -2309,8 +2309,18 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 		args := []string{"aws", command, req.Profile}
 		if command == "open" {
 			owner := normalizeEmail(req.OwnerEmail)
-			if member, ok := a.currentWebMember(r); ok && member.Role != "admin" {
-				owner = normalizeEmail(member.Email)
+			if member, ok := a.currentWebMember(r); ok {
+				op := a.operationContextForRequest(r)
+				op.Actor = auditActorForMember(member)
+				op.Source = "web"
+				if req.Confirm && op.Actor.MemberName == "" {
+					writeWebError(w, http.StatusBadRequest, "当前登录账号缺少姓名，无法开启 Mac")
+					return
+				}
+				r = r.WithContext(withOperationContext(r.Context(), op))
+				if member.Role != "admin" {
+					owner = normalizeEmail(member.Email)
+				}
 			}
 			r = r.WithContext(context.WithValue(r.Context(), macCatalogOwnerKey{}, owner))
 		}
@@ -2992,6 +3002,9 @@ func (a App) startWebAWSJob(r *http.Request, configPath, command, profileRef, ow
 		runConfigPath, _, err := a.writeWebTempConfig(r, configPath)
 		if err != nil {
 			return err
+		}
+		if command == "open" {
+			current.AWS.Creator = seed.ActorName
 		}
 		job, plan, err = a.prepareAWSJobForResolvedProfile(r.Context(), runConfigPath, command, current, notify, seed, a.JobManager.createUniqueLocked, runConfigPath)
 		return err
