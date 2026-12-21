@@ -2029,6 +2029,7 @@ func (a App) webJobsHandler(configPath string) http.HandlerFunc {
 		seen := make(map[string]bool)
 		for _, job := range jobs {
 			item := webJobProgress{Job: job}
+			item.ReleaseTarget = nil
 			if (job.Type == "aws-open" || job.Type == "aws-destroy") &&
 				job.LifecycleState != JobLifecycleSuperseded && !seen[job.Profile] {
 				seen[job.Profile] = true
@@ -2324,7 +2325,7 @@ func (a App) webAWSActionHandler(configPath, command string) http.HandlerFunc {
 		if req.Confirm {
 			args = append(args, "--confirm")
 		}
-		if req.Confirm && req.Background {
+		if req.Confirm && (req.Background || (command == "destroy" && a.AWSService.LockAWSEIP != nil)) {
 			resp := a.startWebAWSJob(r, configPath, command, req.Profile, req.OwnerEmail, req.Notify)
 			a.logWebResponse("web.aws."+command, req.Profile, resp)
 			writeWebJSON(w, resp)
@@ -2984,6 +2985,10 @@ func (a App) startWebAWSJob(r *http.Request, configPath, command, profileRef, ow
 		if err != nil || managedProfileBindingChanged(profile, current) {
 			return fmt.Errorf("CM Profile 已变更，请重新生成 AWS 操作预览")
 		}
+		if command == "destroy" && a.AWSService.LockAWSEIP != nil {
+			job, err = a.queueWebRelease(r.Context(), current, seed)
+			return err
+		}
 		runConfigPath, _, err := a.writeWebTempConfig(r, configPath)
 		if err != nil {
 			return err
@@ -2993,6 +2998,9 @@ func (a App) startWebAWSJob(r *http.Request, configPath, command, profileRef, ow
 	})
 	if err != nil {
 		return webAPIResponse{OK: false, Code: 1, Error: err.Error()}
+	}
+	if command == "destroy" && a.AWSService.LockAWSEIP != nil {
+		return webAPIResponse{OK: true, Output: "Started background AWS destroy job: " + job.ID + "\nElastic IP allocation will be retained.", Data: map[string]interface{}{"job": map[string]string{"id": job.ID}}}
 	}
 	if err := a.recordWebAWSJobPhase(job, "requested", "success", ""); err != nil {
 		_, _ = a.JobManager.failRunnerStartup(job.ID, fmt.Errorf("record requested event: %w", err))

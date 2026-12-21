@@ -101,6 +101,9 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 	if !webAWSLifecycleJobParticipates(job) {
 		return nil
 	}
+	if job.ReleaseTarget != nil && job.Type == "aws-destroy" && job.Status == JobStatusRunning {
+		return a.scanWebRelease(ctx, configPath, job)
+	}
 	if job.Status == JobStatusFailed || job.Status == JobStatusInterrupted {
 		if job.LifecycleEventRecordedAt.IsZero() {
 			if err := a.recordWebAWSLifecycleTerminal(job, false); err != nil {

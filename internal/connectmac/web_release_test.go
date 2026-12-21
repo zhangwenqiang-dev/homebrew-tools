@@ -40,6 +40,9 @@ func TestWebReleaseResumes(t *testing.T) {
 		t.Fatal("released while pending")
 	}
 	fake.host.State = "available"
+	fake.releaseErr = releaseHostError{Code: "Client.InvalidHost.Occupied"}
+	step("wait_host_release")
+	fake.releaseErr = nil
 	step("verify_release")
 	step("verify_release")
 	fake.host.State = "released"
@@ -54,8 +57,55 @@ func TestWebReleaseResumes(t *testing.T) {
 				count++
 			}
 		}
-		if count != 1 {
+		want := 1
+		if call == "release:h-1" {
+			want = 2
+		}
+		if count != want {
 			t.Fatal(fake.calls)
 		}
+	}
+}
+
+func TestWebReleaseJobSurvivesReload(t *testing.T) {
+	app, path := newWebAWSLifecycleTestApp(t)
+	ctx := context.Background()
+	seed := Job{Type: "aws-destroy", Profile: "xcode-vnc", AppleEmail: "user@example.com", Source: "web", LifecycleState: JobLifecyclePending}
+	profile, err := app.resolveWebAWSLifecycleProfile(path, seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := app.AWSService.Plan(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := DedicatedHostStatus{HostID: "h-1", State: "pending", Tags: managedTestTags()}
+	fake := &fakeAWSClient{host: host, status: AWSStatus{CallerIdentity: CallerIdentity{Account: "123456789012"}, Hosts: []DedicatedHostStatus{host}, ElasticIP: ElasticIP{AllocationID: plan.ElasticIPAllocationID}}}
+	app.AWSService = testAWSService(fake)
+	guard := &fakeEIPGuard{}
+	app.AWSService.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+	app.WebAWSLifecycleNotifier = func(string, ReleaseReminder, string, string) error { return nil }
+	job, err := app.queueWebRelease(ctx, profile, seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan := func() {
+		t.Helper()
+		if err := app.reconcileWebAWSLifecycles(ctx, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scan()
+	duplicate, err := app.queueWebRelease(ctx, profile, seed)
+	if err != nil || duplicate.ID != job.ID || duplicate.ReleaseTarget.Phase != "wait_host_release" {
+		t.Fatalf("duplicate=%+v err=%v", duplicate, err)
+	}
+	fake.host.State = "available"
+	scan()
+	fake.host.State = "released"
+	scan()
+	done, err := app.JobManager.Load(job.ID)
+	if err != nil || done.Status != JobStatusSuccess || done.LifecycleState != JobLifecycleFinalized || done.FinishedAt.IsZero() {
+		t.Fatalf("job=%+v err=%v", done, err)
 	}
 }

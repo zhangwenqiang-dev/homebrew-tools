@@ -73,6 +73,7 @@ type JobOutcome struct {
 }
 
 type Job struct {
+	ReleaseTarget                    *webReleaseTarget `json:"release_target,omitempty"`
 	ID                               string            `json:"id"`
 	Type                             string            `json:"type"`
 	Profile                          string            `json:"profile"`
