@@ -94,7 +94,10 @@ func TestWebReleaseJobSurvivesReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	clock := app.JobManager.Now()
+	app.JobManager.Now = func() time.Time { return clock }
 	scan := func() {
+		clock = clock.Add(time.Minute)
 		t.Helper()
 		if err := app.reconcileWebAWSLifecycles(ctx, path); err != nil {
 			t.Fatal(err)
@@ -157,6 +160,14 @@ func TestManagedAutomaticReleaseWaitsAcrossRestart(t *testing.T) {
 	app.AWSService = testAWSService(fake)
 	guard := &fakeEIPGuard{}
 	app.AWSService.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+	warnings := 0
+	app.WebAWSLifecycleNotifier = func(event string, r ReleaseReminder, operator, description string) error {
+		if event != "auto-release-stalled" || !strings.Contains(description, "90 分钟") {
+			t.Fatal(event, description)
+		}
+		warnings++
+		return nil
+	}
 	var events []AutoReleaseNotificationKind
 	tick := func() {
 		t.Helper()
@@ -171,17 +182,28 @@ func TestManagedAutomaticReleaseWaitsAcrossRestart(t *testing.T) {
 		}
 	}
 	tick()
-	now = now.Add(2 * time.Hour)
+	now = now.Add(89 * time.Minute)
 	tick()
+	if warnings != 0 {
+		t.Fatal("early warning")
+	}
+	now = now.Add(time.Minute)
 	tick()
+	now = now.Add(30 * time.Minute)
+	tick()
+	if warnings != 1 {
+		t.Fatalf("warnings=%d", warnings)
+	}
 	current, _, _ := app.MemberStore.ReleaseReminder(r.ProfileName)
 	if current.AutoReleaseAttempts != 1 || current.AutoReleaseLastError != "" || len(events) > 0 || strings.Count(strings.Join(fake.calls, ","), "release:h-1") != 1 {
 		t.Fatalf("waiting %+v %v %v", current, events, fake.calls)
 	}
 	fake.host.State = "available"
 	fake.releaseErr = nil
+	now = now.Add(3 * time.Minute)
 	tick()
 	fake.host.State = "released"
+	now = now.Add(3 * time.Minute)
 	tick()
 	tick()
 	if len(events) != 1 || events[0] != AutoReleaseNotificationSuccess {

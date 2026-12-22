@@ -14,6 +14,8 @@ type webReleaseTarget struct {
 	HostState                                         string
 	WaitingSince                                      time.Time
 	WarningSent                                       bool
+	AbnormalStateNotified                             bool
+	NextCheck                                         time.Time
 }
 
 func captureReleaseTarget(plan MacPlan, status AWSStatus) (*webReleaseTarget, error) {
@@ -101,10 +103,10 @@ func (s AWSService) advanceRelease(ctx context.Context, profile Profile, target 
 		return "wait_instance_termination", nil
 	}
 	host := active.Hosts[0]
+	target.HostState = host.State
 	if target.Phase == "verify_release" {
 		return target.Phase, nil
 	}
-	target.HostState = host.State
 	if target.Phase == "wait_instance_termination" || !canRequestHostRelease(host, target.PendingAttempted, time.Now()) {
 		return "wait_host_release", nil
 	}

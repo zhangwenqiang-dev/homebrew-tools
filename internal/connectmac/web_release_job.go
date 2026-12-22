@@ -89,7 +89,7 @@ func appendReleaseLog(job Job, phase string, cause error) error {
 		return err
 	}
 	defer f.Close()
-	_, err = fmt.Fprintf(f, "aws_release phase=%s time=%s host=%s instance=%s\n", phase, time.Now().Format(time.RFC3339), job.ReleaseTarget.HostID, job.ReleaseTarget.InstanceID)
+	_, err = fmt.Fprintf(f, "aws_release phase=%s time=%s host=%s instance=%s state=%s pending_attempted=%t\n", phase, time.Now().Format(time.RFC3339), job.ReleaseTarget.HostID, job.ReleaseTarget.InstanceID, job.ReleaseTarget.HostState, job.ReleaseTarget.PendingAttempted)
 	if phase == "complete" && err == nil {
 		_, err = fmt.Fprintf(f, "Compute release: complete (EC2: 0, Dedicated Hosts: 0)\nElastic IP retained: true allocation=%s\n", job.ReleaseTarget.AllocationID)
 	}
@@ -100,6 +100,10 @@ func appendReleaseLog(job Job, phase string, cause error) error {
 }
 
 func (a App) scanWebRelease(ctx context.Context, configPath string, job Job) error {
+	now := a.JobManager.normalize().Now().UTC()
+	if now.Before(job.ReleaseTarget.NextCheck) {
+		return nil
+	}
 	profile, err := a.resolveWebAWSLifecycleProfile(configPath, job)
 	if err != nil {
 		return a.recordWebAWSLifecycleRetry(job.ID, err)
@@ -117,6 +121,23 @@ func (a App) scanWebRelease(ctx context.Context, configPath string, job Job) err
 	}
 	if cause != nil && autoReleaseErrorCategoryOf(classifyAWSAutoReleaseError(cause)) == autoReleaseErrorRecoverable {
 		return a.recordWebAWSLifecycleRetry(job.ID, cause)
+	}
+	if cause == nil && (phase == "wait_host_release" || phase == "verify_release") {
+		t := job.ReleaseTarget
+		if t.WaitingSince.IsZero() {
+			t.WaitingSince = now
+		}
+		elapsed := now.Sub(t.WaitingSince)
+		delay := 30 * time.Second
+		if elapsed >= 30*time.Minute {
+			delay = 3 * time.Minute
+		} else if elapsed >= 5*time.Minute {
+			delay = time.Minute
+		}
+		t.NextCheck = now.Add(delay)
+		if deadline := t.WaitingSince.Add(AutoReleaseConvergenceWindow); now.Before(deadline) && t.NextCheck.After(deadline) {
+			t.NextCheck = deadline
+		}
 	}
 	updated, err := a.JobManager.Update(job.ID, func(j Job) (Job, error) {
 		*j.ReleaseTarget = *job.ReleaseTarget
@@ -136,8 +157,62 @@ func (a App) scanWebRelease(ctx context.Context, configPath string, job Job) err
 		}
 		return j, nil
 	})
-	if err != nil || updated.Status == JobStatusRunning {
+	if err != nil {
 		return err
 	}
+	if updated.Status == JobStatusRunning {
+		return a.warnReleaseWait(updated, now)
+	}
 	return a.reconcileWebAWSLifecycleJobLocked(ctx, configPath, updated)
+}
+
+// Called under the profile lock after saving the next check. Notification
+// failures must never change release status or prevent the next AWS read.
+func (a App) warnReleaseWait(job Job, now time.Time) error {
+	t := job.ReleaseTarget
+	if t.WaitingSince.IsZero() {
+		return nil
+	}
+	abnormal := false
+	switch t.HostState {
+	case "pending", "available", "configuring", "under-assessment":
+	default:
+		abnormal = !t.AbnormalStateNotified
+	}
+	event := "auto-release-stalled"
+	message := "Host 释放异常等待提醒：已等待 90 分钟，系统将继续检查。"
+	if abnormal {
+		event = "release-host-abnormal"
+		message = "Host 状态异常，已暂停提交释放，系统将继续检查。"
+	} else if t.WarningSent || now.Sub(t.WaitingSince) < AutoReleaseConvergenceWindow {
+		return nil
+	}
+	r, ok, err := a.MemberStore.ReleaseReminder(job.Profile)
+	if err != nil {
+		return err
+	}
+	if !ok || r.HostID != t.HostID {
+		r = ReleaseReminder{ProfileName: job.Profile, AppleEmail: job.AppleEmail, HostID: t.HostID}
+	}
+	description := fmt.Sprintf("%s 当前状态：%s", message, t.HostState)
+	delivery := wechatDeliveryContext{Event: event, Profile: job.Profile, AppleEmail: job.AppleEmail, JobID: job.ID, Source: job.Source, DeliveryKey: job.ID + ":" + event}
+	if a.WebAWSLifecycleNotifier != nil {
+		err = a.deliverWechatNotification(delivery, func() (WechatNotifyResult, error) {
+			return WechatNotifyResult{}, a.WebAWSLifecycleNotifier(event, r, job.ActorName, description)
+		})
+	} else {
+		err = a.notifyReleaseReminderWithDelivery(event, r, job.ActorName, description, delivery)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = a.JobManager.Update(job.ID, func(j Job) (Job, error) {
+		if abnormal {
+			j.ReleaseTarget.AbnormalStateNotified = true
+		} else {
+			j.ReleaseTarget.WarningSent = true
+		}
+		return j, nil
+	})
+	return err
 }

@@ -2087,7 +2087,7 @@ func TestWechatAutoReleaseStalledMappingIsExact(t *testing.T) {
 	if err := coordinator.Notify(AutoReleaseNotification{Kind: AutoReleaseNotificationStalled, Reminder: reminder, CycleID: "cycle-1"}); err != nil {
 		t.Fatalf("notify: %v", err)
 	}
-	want := "Host 释放状态超过 24 小时仍未完成，系统将继续检查，不会重复提交释放。"
+	want := "Host 释放异常等待提醒：已等待 90 分钟，系统将继续检查。"
 	if !strings.HasPrefix(markdown, "## "+want+"\n") {
 		t.Fatalf("markdown=%q", markdown)
 	}

@@ -15,7 +15,7 @@ const (
 	AutoReleaseGracePeriod              = 10 * time.Minute
 	AutoReleaseRetryInterval            = 5 * time.Minute
 	AutoReleaseRetryWindow              = time.Hour
-	AutoReleaseConvergenceWindow        = 24 * time.Hour
+	AutoReleaseConvergenceWindow        = 90 * time.Minute
 	AutoReleaseStalledStatusInterval    = 15 * time.Minute
 	AutoReleaseStalledNotificationLease = 5 * time.Minute
 )

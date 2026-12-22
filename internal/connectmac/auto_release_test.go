@@ -90,8 +90,8 @@ func TestAutoReleaseResourcesCleanIgnoresTerminalResources(t *testing.T) {
 }
 
 func TestAcceptedReleaseConvergenceConstants(t *testing.T) {
-	if AutoReleaseConvergenceWindow != 24*time.Hour {
-		t.Fatalf("AutoReleaseConvergenceWindow = %s, want 24h", AutoReleaseConvergenceWindow)
+	if AutoReleaseConvergenceWindow != 90*time.Minute {
+		t.Fatalf("AutoReleaseConvergenceWindow = %s, want 90m", AutoReleaseConvergenceWindow)
 	}
 	if AutoReleaseStalledStatusInterval != 15*time.Minute {
 		t.Fatalf("AutoReleaseStalledStatusInterval = %s, want 15m", AutoReleaseStalledStatusInterval)
@@ -300,7 +300,7 @@ func TestAutoReleaseConvergenceStalledBoundaryWarningAndStatusGate(t *testing.T)
 	accepted := time.Date(2026, 8, 20, 9, 0, 0, 0, time.UTC)
 	reminder := runningAutoRelease(accepted.Add(-time.Hour))
 	reminder.AutoReleaseAcceptedAt = accepted.Format(time.RFC3339)
-	reminder.AutoReleaseLastAttemptAt = accepted.Add(23*time.Hour + 59*time.Minute).Format(time.RFC3339)
+	reminder.AutoReleaseLastAttemptAt = accepted.Add(AutoReleaseConvergenceWindow - time.Minute).Format(time.RFC3339)
 	store := newAutoReleaseTestStore(reminder)
 	statusCalls := 0
 	status := AWSStatus{Hosts: []DedicatedHostStatus{autoReleaseTestHost("pending")}}

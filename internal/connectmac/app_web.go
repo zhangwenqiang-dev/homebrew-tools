@@ -551,7 +551,7 @@ func (a App) newAutoReleaseCoordinator(configPath string) *AutoReleaseCoordinato
 			case AutoReleaseNotificationSuccess:
 				event, description = "auto-release-success", "Mac 自动释放成功，Elastic IP 分配已保留"
 			case AutoReleaseNotificationStalled:
-				event, description = "auto-release-stalled", "Host 释放状态超过 24 小时仍未完成，系统将继续检查，不会重复提交释放。"
+				event, description = "auto-release-stalled", "Host 释放异常等待提醒：已等待 90 分钟，系统将继续检查。"
 			}
 			deliveryKey := ""
 			if notification.Kind == AutoReleaseNotificationStalled {
