@@ -1,13 +1,18 @@
 package connectmac
 
 import (
+	"bytes"
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/middleware"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
@@ -31,7 +36,7 @@ type AWSClient interface {
 	AssociateElasticIP(ctx context.Context, allocationID, instanceID string) (string, error)
 	DisassociateElasticIP(ctx context.Context, associationID string) error
 	TerminateInstance(ctx context.Context, instanceID string) error
-	ReleaseHost(ctx context.Context, hostID string) error
+	ReleaseHost(ctx context.Context, hostID string) (string, error)
 }
 
 type CallerIdentity struct {
@@ -402,17 +407,70 @@ func (c RealAWSClient) TerminateInstance(ctx context.Context, instanceID string)
 	return nil
 }
 
-func (c RealAWSClient) ReleaseHost(ctx context.Context, hostID string) error {
+// Some EC2 Query responses supply requestId only in the XML envelope.
+// Capture a bounded prefix for this operation only, without consuming the SDK's body.
+type releaseHTTPClient struct {
+	aws.HTTPClient
+	body bytes.Buffer
+}
+
+func (c *releaseHTTPClient) Do(req *http.Request) (*http.Response, error) {
+	c.body.Reset()
+	resp, err := c.HTTPClient.Do(req)
+	if err == nil && resp != nil && resp.Body != nil {
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.TeeReader(resp.Body, c), resp.Body}
+	}
+	return resp, err
+}
+
+func (c *releaseHTTPClient) Write(p []byte) (int, error) {
+	if room := (64 << 10) - c.body.Len(); room > 0 {
+		c.body.Write(p[:min(room, len(p))])
+	}
+	return len(p), nil
+}
+
+func (c *releaseHTTPClient) xmlRequestID() string {
+	var envelope struct {
+		ID      string `xml:"requestId"`
+		ErrorID string `xml:"RequestID"`
+	}
+	if xml.Unmarshal(c.body.Bytes(), &envelope) != nil {
+		return ""
+	}
+	if envelope.ID != "" {
+		return envelope.ID
+	}
+	return envelope.ErrorID
+}
+
+func (c RealAWSClient) ReleaseHost(ctx context.Context, hostID string) (string, error) {
+	capture := &releaseHTTPClient{}
 	out, err := c.ec2.ReleaseHosts(ctx, &ec2.ReleaseHostsInput{
 		HostIds: []string{hostID},
-	})
+	}, func(o *ec2.Options) { capture.HTTPClient = o.HTTPClient; o.HTTPClient = capture })
+	var requestID string
+	if out != nil {
+		requestID, _ = middleware.GetRequestIDMetadata(out.ResultMetadata)
+	}
 	if err != nil {
-		return fmt.Errorf("release host %s: %w", hostID, err)
+		var response interface{ ServiceRequestID() string }
+		if errors.As(err, &response) {
+			requestID = response.ServiceRequestID()
+		}
+	} else {
+		err = validateReleaseHostOutput(hostID, out)
 	}
-	if err := validateReleaseHostOutput(hostID, out); err != nil {
-		return fmt.Errorf("release host %s: %w", hostID, err)
+	if requestID == "" {
+		requestID = capture.xmlRequestID()
 	}
-	return nil
+	if err != nil {
+		return requestID, fmt.Errorf("release host %s: %w", hostID, err)
+	}
+	return requestID, nil
 }
 
 type releaseHostError struct {

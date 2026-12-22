@@ -117,7 +117,7 @@ func (s AWSService) advanceRelease(ctx context.Context, profile Profile, target 
 			return "wait_host_release", err
 		}
 	}
-	if err := client.ReleaseHost(ctx, host.HostID); err != nil {
+	if err := s.requestHostRelease(ctx, client, host); err != nil {
 		if hostReleaseTransitionInProgress(host, err) {
 			return "wait_host_release", nil
 		}

@@ -3,6 +3,7 @@ package connectmac
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -115,6 +116,16 @@ func TestWebReleaseJobSurvivesReload(t *testing.T) {
 	scan()
 	fake.host.State = "released"
 	scan()
+	data, err := os.ReadFile(job.Log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := string(data)
+	if strings.Count(log, "event=request ") != 2 || strings.Count(log, "event=response ") != 2 ||
+		!strings.Contains(log, "state_before=pending aws_request_id=mock-request-id result=deferred error_code=Client.InvalidHost.Occupied") ||
+		!strings.Contains(log, "state_before=available aws_request_id=mock-request-id result=success") {
+		t.Fatal(log)
+	}
 	done, err := app.JobManager.Load(job.ID)
 	if err != nil || done.Status != JobStatusSuccess || done.LifecycleState != JobLifecycleFinalized || done.FinishedAt.IsZero() {
 		t.Fatalf("job=%+v err=%v", done, err)

@@ -656,7 +656,7 @@ func TestAWSServiceDestroyRunsSafeOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
-	want := []string{"status", "disassociate:eipassoc-1", "terminate:i-1", "status", "release:h-1"}
+	want := []string{"status", "disassociate:eipassoc-1", "terminate:i-1", "status", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -762,7 +762,7 @@ func TestAWSServiceDestroyRetriesPendingHostReleaseUntilSuccess(t *testing.T) {
 		},
 		releaseErrs: []error{autoReleaseTestAPIError{code: "Client.InvalidHost.Occupied", message: "host transition is still in progress"}, nil},
 	}
-	fake.statusSequence = []AWSStatus{fake.status}
+	fake.statusSequence = []AWSStatus{fake.status, fake.status}
 	fake.status.Hosts = []DedicatedHostStatus{{HostID: "h-1", State: "available", Tags: managedTestTags()}}
 	service := testAWSService(fake)
 	service.DestroyPollInterval = time.Millisecond
@@ -771,7 +771,7 @@ func TestAWSServiceDestroyRetriesPendingHostReleaseUntilSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
-	want := []string{"status", "release:h-1", "status", "release:h-1"}
+	want := []string{"status", "status", "release:h-1", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -794,7 +794,7 @@ func TestAWSServiceDestroyDoesNotRetryGenericPendingHostReleaseFailure(t *testin
 	if err == nil || !strings.Contains(err.Error(), "malformed release failure") {
 		t.Fatalf("Destroy error = %v", err)
 	}
-	want := []string{"status", "release:h-1"}
+	want := []string{"status", "status", "release:h-1"}
 	if !reflect.DeepEqual(fake.calls, want) {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -825,7 +825,7 @@ func TestAWSServiceDestroyRetriesOccupiedAvailableHostUntilSuccess(t *testing.T)
 	if err != nil {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
-	want := []string{"status", "release:h-1", "status", "release:h-1"}
+	want := []string{"status", "status", "release:h-1", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -849,7 +849,7 @@ func TestAWSServiceDestroyDoesNotRetryUnknownAvailableHostFailure(t *testing.T) 
 	if err == nil || !strings.Contains(err.Error(), "access denied") {
 		t.Fatalf("Destroy error = %v", err)
 	}
-	want := []string{"status", "release:h-1"}
+	want := []string{"status", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -870,7 +870,7 @@ func TestAWSServiceDestroyDoesNotRetryPendingHostAccessDenied(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "access denied") {
 		t.Fatalf("Destroy error = %v", err)
 	}
-	want := []string{"status", "release:h-1"}
+	want := []string{"status", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -909,7 +909,7 @@ func TestAWSServiceDestroyReleaseHostOnSecondRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
-	want := []string{"status", "release:h-1"}
+	want := []string{"status", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -936,7 +936,7 @@ func TestAWSServiceDestroySkipsTerminalResourcesForResume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
-	want := []string{"status", "release:h-active"}
+	want := []string{"status", "status", "release:h-active"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -1209,22 +1209,22 @@ func (c *fakeAWSClient) TerminateInstance(ctx context.Context, instanceID string
 	return nil
 }
 
-func (c *fakeAWSClient) ReleaseHost(ctx context.Context, hostID string) error {
+func (c *fakeAWSClient) ReleaseHost(ctx context.Context, hostID string) (string, error) {
 	c.calls = append(c.calls, "release:"+hostID)
 	if len(c.releaseErrs) > 0 {
 		err := c.releaseErrs[0]
 		c.releaseErrs = c.releaseErrs[1:]
-		return err
+		return "mock-request-id", err
 	}
 	if c.releaseErr != nil {
-		return c.releaseErr
+		return "mock-request-id", c.releaseErr
 	}
 	for i, host := range c.status.Hosts {
 		if host.HostID == hostID {
 			c.status.Hosts[i].State = "released"
 		}
 	}
-	return nil
+	return "mock-request-id", nil
 }
 
 func TestAWSServiceLaunchOnHostPreviewUsesCurrentCatalogInsteadOfProfileAMI(t *testing.T) {

@@ -274,7 +274,11 @@ func (s MCPServer) mcpAWSDestroyMac(ctx context.Context, cfg Config, args map[st
 	if !boolArg(args, "confirm") {
 		return mcpTextData(text+"Preview only. Call again with confirm=true to execute AWS destruction.", mcpAWSDestroyData(profile, plan, false, nil)), nil
 	}
-	_, result, err := s.App.AWSService.Destroy(ctx, profile)
+	service := s.App.AWSService
+	service.Progress = func(message string) {
+		s.App.writeRuntimeLog(LogEntry{Action: "aws.release", Level: "info", Profile: profile.Name, Message: message})
+	}
+	_, result, err := service.Destroy(ctx, profile)
 	if err != nil {
 		var partial AWSDestroyPartialError
 		if errors.As(err, &partial) {

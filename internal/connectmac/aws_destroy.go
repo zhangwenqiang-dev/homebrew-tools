@@ -183,20 +183,7 @@ func canRequestHostRelease(host DedicatedHostStatus, attempted bool, now time.Ti
 
 func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, plan MacPlan, host DedicatedHostStatus) (bool, string, error) {
 	startedAt := time.Now()
-	if !canRequestHostRelease(host, false, startedAt) {
-		return false, fmt.Sprintf("waiting for Host readiness: %s", host.State), nil
-	}
-	pendingAttempted := host.State == "pending"
-	s.progress("aws_release phase=release_host host=%s", host.HostID)
-	s.progress("Attempting to release Dedicated Host %s", host.HostID)
-	err := client.ReleaseHost(ctx, host.HostID)
-	if err == nil {
-		s.progress("Dedicated Host %s is released", host.HostID)
-		return true, "", nil
-	}
-	if !hostReleaseTransitionInProgress(host, err) {
-		return false, "", err
-	}
+	pendingAttempted := false
 	timeout := s.DestroyTimeout
 	if timeout == 0 {
 		timeout = time.Hour
@@ -206,19 +193,9 @@ func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, 
 		interval = time.Minute
 	}
 	deadline := startedAt.Add(timeout)
-	lastErr := err
-	for time.Now().Before(deadline) {
-		elapsed := time.Since(startedAt)
-		retryInterval := hostReleaseRetryInterval(interval, elapsed)
-		s.progress("aws_release phase=wait_host_release host=%s", host.HostID)
-		s.progress("Dedicated Host cleanup is still in progress: host=%s state=%s elapsed=%s; recheck status in %s", host.HostID, emptyStatus(host.State), roundDuration(elapsed), retryInterval)
-		timer := time.NewTimer(retryInterval)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return false, fmt.Sprintf("release was attempted after EC2 termination but context ended while AWS Mac host transition was still in progress: %v", ctx.Err()), nil
-		case <-timer.C:
-		}
+	var lastErr error
+	for {
+		// The original snapshot may predate EC2 termination or a previous Host release.
 		fresh, readErr := client.DescribeStatus(ctx, plan)
 		if readErr != nil {
 			return false, "", readErr
@@ -238,19 +215,37 @@ func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, 
 			found = true
 			break
 		}
-		if !found || len(filterTerminalAWSStatus(fresh).Instances) > 0 || !canRequestHostRelease(host, pendingAttempted, time.Now()) {
-			continue
+		if !found {
+			return false, "host no longer visible; verify release", nil
 		}
-		pendingAttempted = pendingAttempted || host.State == "pending"
-		err = client.ReleaseHost(ctx, host.HostID)
-		if err == nil {
-			s.progress("Dedicated Host %s is released", host.HostID)
-			return true, "", nil
+		if len(filterTerminalAWSStatus(fresh).Instances) == 0 && canRequestHostRelease(host, pendingAttempted, time.Now()) {
+			pendingAttempted = pendingAttempted || host.State == "pending"
+			err := s.requestHostRelease(ctx, client, host)
+			if err == nil {
+				s.progress("Dedicated Host %s is released", host.HostID)
+				return true, "", nil
+			}
+			if !hostReleaseTransitionInProgress(host, err) {
+				return false, "", err
+			}
+			lastErr = err
+		} else if lastErr == nil {
+			return false, fmt.Sprintf("waiting for Host readiness: %s", host.State), nil
 		}
-		if !hostReleaseTransitionInProgress(host, err) {
-			return false, "", err
+		if !time.Now().Before(deadline) {
+			break
 		}
-		lastErr = err
+		elapsed := time.Since(startedAt)
+		retryInterval := hostReleaseRetryInterval(interval, elapsed)
+		s.progress("aws_release phase=wait_host_release host=%s", host.HostID)
+		s.progress("Dedicated Host cleanup is still in progress: host=%s state=%s elapsed=%s; recheck status in %s", host.HostID, emptyStatus(host.State), roundDuration(elapsed), retryInterval)
+		timer := time.NewTimer(retryInterval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return false, fmt.Sprintf("release was attempted after EC2 termination but context ended while AWS Mac host transition was still in progress: %v", ctx.Err()), nil
+		case <-timer.C:
+		}
 	}
 	return false, fmt.Sprintf("release was attempted after EC2 termination but AWS Mac host transition was still in progress after %s: %v", timeout, lastErr), nil
 }
@@ -277,4 +272,30 @@ func hostReleaseRetryInterval(base, elapsed time.Duration) time.Duration {
 		return 3 * time.Minute
 	}
 	return base
+}
+
+// Use the same fresh snapshot for the decision and the audit trail. The AWS
+// request ID is assigned by EC2 and is available only after the response.
+func (s AWSService) requestHostRelease(ctx context.Context, client AWSClient, host DedicatedHostStatus) error {
+	started := time.Now().UTC()
+	attempt := started.Format(time.RFC3339Nano)
+	s.progress("aws_release phase=release_host event=request time=%s host=%s state=%s", attempt, host.HostID, host.State)
+	id, err := client.ReleaseHost(ctx, host.HostID)
+	result, code := "success", "-"
+	if err != nil {
+		result = "unconfirmed"
+		var apiErr autoReleaseAPIError
+		if errors.As(err, &apiErr) {
+			code = apiErr.ErrorCode()
+			result = "failed"
+			if hostReleaseTransitionInProgress(host, err) {
+				result = "deferred"
+			}
+		}
+	}
+	if id == "" {
+		id = "-"
+	}
+	s.progress("aws_release phase=release_host event=response time=%s request_time=%s host=%s state_before=%s aws_request_id=%s result=%s error_code=%s", time.Now().UTC().Format(time.RFC3339Nano), attempt, host.HostID, host.State, id, result, code)
+	return err
 }

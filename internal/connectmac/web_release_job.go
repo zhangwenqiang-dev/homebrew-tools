@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -115,7 +116,21 @@ func (a App) scanWebRelease(ctx context.Context, configPath string, job Job) err
 		})
 		return err
 	}
-	phase, cause := a.AWSService.advanceRelease(ctx, profile, job.ReleaseTarget, checkpoint)
+	service := a.AWSService
+	service.Progress = func(message string) {
+		if !strings.HasPrefix(message, "aws_release phase=release_host event=") {
+			return
+		}
+		f, err := os.OpenFile(job.Log, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+		if err == nil {
+			_, err = fmt.Fprintln(f, message)
+			f.Close()
+		}
+		if err != nil {
+			a.writeRuntimeLog(LogEntry{Action: "aws.release.audit", Level: "error", JobID: job.ID, Profile: job.Profile, Message: message})
+		}
+	}
+	phase, cause := service.advanceRelease(ctx, profile, job.ReleaseTarget, checkpoint)
 	if err := appendReleaseLog(job, phase, cause); err != nil {
 		return err
 	}

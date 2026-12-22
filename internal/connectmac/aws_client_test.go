@@ -44,7 +44,10 @@ func TestRealAWSClientReleaseHostPreservesErrorCode(t *testing.T) {
 	}, func(options *ec2.Options) {
 		options.BaseEndpoint = aws.String(server.URL)
 	})}
-	err := client.ReleaseHost(context.Background(), "h-1")
+	id, err := client.ReleaseHost(context.Background(), "h-1")
+	if id != "request-id" {
+		t.Fatalf("request ID=%q", id)
+	}
 	if err == nil || !strings.Contains(err.Error(), "release host h-1: Client.InvalidHost.Occupied: host is occupied") {
 		t.Fatalf("ReleaseHost() error = %v", err)
 	}
@@ -118,5 +121,29 @@ func TestValidateReleaseHostOutput(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestHostReleaseAuditResponse(t *testing.T) {
+	for _, tc := range []struct {
+		status    int
+		xml, want string
+	}{
+		{200, `<ReleaseHostsResponse xmlns="http://ec2.amazonaws.com/doc/2016-11-15/"><requestId>req-success</requestId><successful><item>h-1</item></successful></ReleaseHostsResponse>`, "aws_request_id=req-success result=success"},
+		{403, `<Response><Errors><Error><Code>UnauthorizedOperation</Code><Message>denied</Message></Error></Errors><RequestID>req-denied</RequestID></Response>`, "aws_request_id=req-denied result=failed error_code=UnauthorizedOperation"},
+	} {
+		var log []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/xml")
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(tc.xml))
+		}))
+		client := RealAWSClient{ec2: ec2.NewFromConfig(aws.Config{Region: "us-west-2", Credentials: credentials.NewStaticCredentialsProvider("key", "secret", "")}, func(o *ec2.Options) { o.BaseEndpoint = aws.String(server.URL) })}
+		service := AWSService{Progress: func(line string) { log = append(log, line) }}
+		err := service.requestHostRelease(context.Background(), client, DedicatedHostStatus{HostID: "h-1", State: "available"})
+		server.Close()
+		if (err != nil) != (tc.status != 200) || len(log) != 2 || !strings.Contains(log[0], "event=request") || !strings.Contains(log[1], tc.want) {
+			t.Fatalf("log=%v err=%v", log, err)
+		}
 	}
 }
