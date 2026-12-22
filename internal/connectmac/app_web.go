@@ -530,6 +530,9 @@ func (a App) newAutoReleaseCoordinator(configPath string) *AutoReleaseCoordinato
 			return status, classifyAWSAutoReleaseError(err)
 		},
 		StartDestroy: func(ctx context.Context, profile Profile) (Job, error) {
+			if a.AWSService.LockAWSEIP != nil {
+				return a.queueAutoRelease(ctx, profile)
+			}
 			runConfigPath, err := writeAutoReleaseProfileConfig(profile)
 			if err != nil {
 				return Job{}, TerminalAutoReleaseError(err)

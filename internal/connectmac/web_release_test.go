@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -131,5 +132,59 @@ func TestHostReleaseGate(t *testing.T) {
 				t.Fatal("early release")
 			}
 		}
+	}
+}
+
+func TestManagedAutomaticReleaseWaitsAcrossRestart(t *testing.T) {
+	app, path := newWebAWSLifecycleTestApp(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	app.JobManager.Now = func() time.Time { return now }
+	r := ReleaseReminder{ProfileName: "xcode-vnc", AppleEmail: "user@example.com", HostID: "h-1", OwnerEmail: "owner@example.com", Status: ReleaseReminderStatusDueNotified, ReleaseDueAt: now.Add(-time.Hour).Format(time.RFC3339), AutoReleaseEnabled: true, AutoReleaseAt: now.Add(-time.Minute).Format(time.RFC3339), AutoReleaseState: ReleaseReminderAutoReleaseStateScheduled}
+	if _, err := app.MemberStore.UpsertReleaseReminder(r); err != nil {
+		t.Fatal(err)
+	}
+	profile, err := app.resolveAutoReleaseProfile(ctx, path, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := app.AWSService.Plan(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := DedicatedHostStatus{HostID: r.HostID, State: "pending", Tags: managedTestTags()}
+	fake := &fakeAWSClient{host: host, status: AWSStatus{CallerIdentity: CallerIdentity{Account: "123456789012"}, Hosts: []DedicatedHostStatus{host}, ElasticIP: ElasticIP{AllocationID: plan.ElasticIPAllocationID}}, releaseErr: releaseHostError{Code: "Client.InvalidHost.Occupied"}}
+	app.AWSService = testAWSService(fake)
+	guard := &fakeEIPGuard{}
+	app.AWSService.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+	var events []AutoReleaseNotificationKind
+	tick := func() {
+		t.Helper()
+		c := app.newAutoReleaseCoordinator(path)
+		c.Now = func() time.Time { return now }
+		c.Notify = func(n AutoReleaseNotification) error { events = append(events, n.Kind); return nil }
+		if err := c.Scan(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.reconcileWebAWSLifecycles(ctx, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tick()
+	now = now.Add(2 * time.Hour)
+	tick()
+	tick()
+	current, _, _ := app.MemberStore.ReleaseReminder(r.ProfileName)
+	if current.AutoReleaseAttempts != 1 || current.AutoReleaseLastError != "" || len(events) > 0 || strings.Count(strings.Join(fake.calls, ","), "release:h-1") != 1 {
+		t.Fatalf("waiting %+v %v %v", current, events, fake.calls)
+	}
+	fake.host.State = "available"
+	fake.releaseErr = nil
+	tick()
+	fake.host.State = "released"
+	tick()
+	tick()
+	if len(events) != 1 || events[0] != AutoReleaseNotificationSuccess {
+		t.Fatalf("events=%v calls=%v", events, fake.calls)
 	}
 }

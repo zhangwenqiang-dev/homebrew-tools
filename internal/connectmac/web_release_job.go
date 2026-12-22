@@ -7,6 +7,17 @@ import (
 	"time"
 )
 
+const automaticReleaseSource = "auto-release"
+
+func (a App) queueAutoRelease(ctx context.Context, profile Profile) (job Job, err error) {
+	err = a.JobManager.WithProfileOperation(profile.Name, func() error {
+		var e error
+		job, e = a.queueWebRelease(ctx, profile, Job{Type: "aws-destroy", Profile: profile.Name, Source: automaticReleaseSource, LifecycleState: JobLifecyclePending})
+		return e
+	})
+	return
+}
+
 // The caller holds the profile operation lock. PID zero denotes a job driven
 // by the lifecycle worker, with no child process to lose on service restart.
 func (a App) queueWebRelease(ctx context.Context, profile Profile, seed Job) (Job, error) {
@@ -29,6 +40,23 @@ func (a App) queueWebRelease(ctx context.Context, profile Profile, seed Job) (Jo
 	seed.ReleaseTarget, err = captureReleaseTarget(plan, status)
 	if err != nil {
 		return Job{}, err
+	}
+	if seed.Source == automaticReleaseSource {
+		r, ok, err := a.MemberStore.ReleaseReminder(profile.Name)
+		if err != nil {
+			return Job{}, err
+		}
+		if !ok || !r.AutoReleaseEnabled || r.Status != ReleaseReminderStatusDueNotified || r.AutoReleaseState != ReleaseReminderAutoReleaseStateRunning || normalizeEmail(r.AppleEmail) != normalizeEmail(plan.AccountEmail) {
+			return Job{}, errAutoReleaseCycleChanged
+		}
+		if err := validateAutoReleaseOwnership(r, profile, status); err != nil {
+			return Job{}, TerminalAutoReleaseError(err)
+		}
+		// A legacy worker may have already tried this same Host while pending.
+		if previous, found := latestDestroyJobForCompletionChecks(jobs, r); found && previous.Status == JobStatusDeferred && previous.ErrorCode == "host_transition" && r.HostID != "" && r.HostID == seed.ReleaseTarget.HostID {
+			seed.ReleaseTarget.PendingAttempted = true
+			seed.ReleaseTarget.WaitingSince = previous.FinishedAt
+		}
 	}
 	seed.Status = JobStatusRunning
 	seed.AppleEmail = plan.AccountEmail

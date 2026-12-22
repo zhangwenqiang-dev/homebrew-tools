@@ -428,6 +428,14 @@ func (c *AutoReleaseCoordinator) observeRunning(ctx context.Context, reminder Re
 	if autoReleaseResourcesClean(status) {
 		return c.completeRelease(reminder, profile, now)
 	}
+	if job.Status == JobStatusDeferred && job.ErrorCode == "host_transition" && len(job.ReleasedHosts) == 0 && len(status.Instances) == 0 && len(status.Hosts) == 1 && reminder.HostID == status.Hosts[0].HostID {
+		// Resume the existing claim. A normal Host transition consumes no retry budget.
+		if _, err := c.recheckBeforeDestroy(reminder, profile); err != nil {
+			return err
+		}
+		_, err := c.StartDestroy(ctx, profile)
+		return err
+	}
 	if acceptedReleaseConverging(reminder, job, status) {
 		return c.acceptConvergence(reminder, now, job)
 	}

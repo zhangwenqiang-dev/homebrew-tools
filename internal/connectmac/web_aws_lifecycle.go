@@ -196,7 +196,8 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 				macOSVersion = a.AWSService.readyMacOSVersion(ctx, plan, status)
 			}
 		case "aws-destroy":
-			if !legacyDestroy {
+			// Automatic jobs leave the reminder and success delivery to the coordinator.
+			if !legacyDestroy && current.Source != automaticReleaseSource {
 				reminder, err = a.finalizeWebAWSDestroy(profile)
 			}
 		}
@@ -220,7 +221,7 @@ func (a App) reconcileWebAWSLifecycleJobLocked(ctx context.Context, configPath s
 			return err
 		}
 	}
-	if legacyDestroy {
+	if legacyDestroy || current.Source == automaticReleaseSource {
 		return nil
 	}
 	return a.notifyFinalizedWebAWSLifecycle(current, profile, reminder)
