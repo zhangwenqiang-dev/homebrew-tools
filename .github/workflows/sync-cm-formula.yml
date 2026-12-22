@@ -1,0 +1,65 @@
+name: Sync CM Homebrew formula
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update Formula/cm.rb on main
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            RELEASE_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          fi
+          export RELEASE_TAG
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Re-read main on contention so concurrent releases cannot downgrade it.
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git checkout --detach FETCH_HEAD
+            python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          def version(tag):
+              if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+                  raise SystemExit("Expected a stable CM tag vX.Y.Z")
+              return tuple(map(int, tag[1:].split(".")))
+
+          path = Path("Formula/cm.rb")
+          source = path.read_text()
+          matches = list(re.finditer(r'^\s*tag:\s*"([^"]+)"\s*$', source, re.M))
+          if len(matches) != 1:
+              raise SystemExit("Expected exactly one CM formula tag")
+          match = matches[0]
+          current, desired = match[1], os.environ["RELEASE_TAG"]
+          if version(desired) > version(current):
+              path.write_text(source[:match.start(1)] + desired + source[match.end(1):])
+              print(f"Updating CM from {current} to {desired}")
+          else:
+              print(f"CM already at {current}, skipping {desired}")
+          PY
+            if git diff --quiet -- Formula/cm.rb; then exit 0; fi
+            ruby -c Formula/cm.rb
+            git commit -m "cm: update Homebrew formula to ${RELEASE_TAG#v}" -- Formula/cm.rb
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
