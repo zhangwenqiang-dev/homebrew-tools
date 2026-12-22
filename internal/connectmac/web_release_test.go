@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestWebReleaseResumes(t *testing.T) {
@@ -25,19 +26,22 @@ func TestWebReleaseResumes(t *testing.T) {
 		if err := json.Unmarshal(data, &restored); err != nil {
 			t.Fatal(err)
 		}
-		phase, err := service.advanceRelease(context.Background(), validAWSProfile(), restored)
+		phase, err := service.advanceRelease(context.Background(), validAWSProfile(), &restored, func() error { return nil })
 		if phase != want || err != nil {
 			t.Fatalf("want %s got %s: %v", want, phase, err)
 		}
+		*target = restored
 		target.Phase = phase
 	}
 	step("disassociate_eip")
 	step("wait_instance_termination")
 	fake.host.State = "pending"
+	fake.releaseErr = releaseHostError{Code: "Client.InvalidHost.Occupied"}
 	step("wait_host_release")
 	step("wait_host_release")
-	if slices.Contains(fake.calls, "release:h-1") {
-		t.Fatal("released while pending")
+	step("wait_host_release")
+	if !slices.Contains(fake.calls, "release:h-1") {
+		t.Fatal("missing first pending attempt")
 	}
 	fake.host.State = "available"
 	fake.releaseErr = releaseHostError{Code: "Client.InvalidHost.Occupied"}
@@ -59,7 +63,7 @@ func TestWebReleaseResumes(t *testing.T) {
 		}
 		want := 1
 		if call == "release:h-1" {
-			want = 2
+			want = 3
 		}
 		if count != want {
 			t.Fatal(fake.calls)
@@ -95,17 +99,37 @@ func TestWebReleaseJobSurvivesReload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	fake.releaseErr = releaseHostError{Code: "Client.InvalidHost.Occupied"}
+	scan()
 	scan()
 	duplicate, err := app.queueWebRelease(ctx, profile, seed)
 	if err != nil || duplicate.ID != job.ID || duplicate.ReleaseTarget.Phase != "wait_host_release" {
 		t.Fatalf("duplicate=%+v err=%v", duplicate, err)
 	}
 	fake.host.State = "available"
+	fake.releaseErr = nil
 	scan()
 	fake.host.State = "released"
 	scan()
 	done, err := app.JobManager.Load(job.ID)
 	if err != nil || done.Status != JobStatusSuccess || done.LifecycleState != JobLifecycleFinalized || done.FinishedAt.IsZero() {
 		t.Fatalf("job=%+v err=%v", done, err)
+	}
+}
+
+func TestHostReleaseGate(t *testing.T) {
+	now := time.Now()
+	for _, state := range []string{"available", "pending", "configuring", "under-assessment", "permanent-failure", "released", "released-permanent-failure", "unknown"} {
+		for _, attempted := range []bool{false, true} {
+			h := DedicatedHostStatus{State: state, CreatedAt: now.Add(-25 * time.Hour).Format(time.RFC3339)}
+			want := state == "available" || state == "pending" && !attempted
+			if canRequestHostRelease(h, attempted, now) != want {
+				t.Fatalf("state=%s attempted=%v", state, attempted)
+			}
+			h.CreatedAt = now.Add(-23 * time.Hour).Format(time.RFC3339)
+			if canRequestHostRelease(h, attempted, now) {
+				t.Fatal("early release")
+			}
+		}
 	}
 }

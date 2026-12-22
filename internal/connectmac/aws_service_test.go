@@ -646,7 +646,7 @@ func TestAWSServiceDestroyRequiresManagedTags(t *testing.T) {
 func TestAWSServiceDestroyRunsSafeOrder(t *testing.T) {
 	fake := &fakeAWSClient{
 		status: AWSStatus{
-			Hosts:     []DedicatedHostStatus{{HostID: "h-1", Tags: managedTestTags()}},
+			Hosts:     []DedicatedHostStatus{{HostID: "h-1", State: "available", Tags: managedTestTags()}},
 			Instances: []InstanceStatus{{InstanceID: "i-1", Tags: managedTestTags()}},
 			ElasticIP: ElasticIP{AssociationID: "eipassoc-1", InstanceID: "i-1"},
 		},
@@ -732,7 +732,7 @@ func TestAWSServiceDestroyDefersPendingHostReleaseFailure(t *testing.T) {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
 	calls := strings.Join(fake.calls, ",")
-	if !strings.HasPrefix(calls, "status,release:h-1,release:h-1") {
+	if strings.Count(calls, "release:h-1") != 1 || !strings.Contains(calls, "release:h-1,status") {
 		t.Fatalf("calls = %v", fake.calls)
 	}
 	if len(result.DeferredHosts) != 1 || result.DeferredHosts[0].HostID != "h-1" {
@@ -762,6 +762,8 @@ func TestAWSServiceDestroyRetriesPendingHostReleaseUntilSuccess(t *testing.T) {
 		},
 		releaseErrs: []error{autoReleaseTestAPIError{code: "Client.InvalidHost.Occupied", message: "host transition is still in progress"}, nil},
 	}
+	fake.statusSequence = []AWSStatus{fake.status}
+	fake.status.Hosts = []DedicatedHostStatus{{HostID: "h-1", State: "available", Tags: managedTestTags()}}
 	service := testAWSService(fake)
 	service.DestroyPollInterval = time.Millisecond
 	service.DestroyTimeout = time.Second
@@ -769,7 +771,7 @@ func TestAWSServiceDestroyRetriesPendingHostReleaseUntilSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
-	want := []string{"status", "release:h-1", "release:h-1"}
+	want := []string{"status", "release:h-1", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}
@@ -823,7 +825,7 @@ func TestAWSServiceDestroyRetriesOccupiedAvailableHostUntilSuccess(t *testing.T)
 	if err != nil {
 		t.Fatalf("Destroy returned error: %v", err)
 	}
-	want := []string{"status", "release:h-1", "release:h-1"}
+	want := []string{"status", "release:h-1", "status", "release:h-1"}
 	if strings.Join(fake.calls, ",") != strings.Join(want, ",") {
 		t.Fatalf("calls = %v, want %v", fake.calls, want)
 	}

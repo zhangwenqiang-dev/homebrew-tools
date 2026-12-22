@@ -89,7 +89,7 @@ func (s AWSService) Destroy(ctx context.Context, profile Profile) (MacPlan, AWSD
 			})
 			continue
 		}
-		released, reason, err := s.releaseHostWithRetry(ctx, client, host)
+		released, reason, err := s.releaseHostWithRetry(ctx, client, plan, host)
 		if err != nil {
 			return MacPlan{}, result, AWSDestroyPartialError{Result: result, Cause: err}
 		}
@@ -157,8 +157,36 @@ func roundDuration(value time.Duration) time.Duration {
 	}
 	return value.Round(time.Second)
 }
-func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, host DedicatedHostStatus) (bool, string, error) {
+
+// Terminal hosts are filtered before this gate. Do not mutate unknown or impaired hosts.
+func canRequestHostRelease(host DedicatedHostStatus, attempted bool, now time.Time) bool {
+	if len(host.InstanceIDs) > 0 {
+		return false
+	}
+	if host.CreatedAt != "" {
+		allocated, err := time.Parse(time.RFC3339, host.CreatedAt)
+		if err != nil || !now.After(allocated.Add(24*time.Hour)) {
+			return false
+		}
+	}
+	switch host.State {
+	case "pending":
+		return !attempted
+	case "available":
+		return true
+	case "configuring", "under-assessment", "permanent-failure", "released", "released-permanent-failure":
+		return false
+	default:
+		return false
+	}
+}
+
+func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, plan MacPlan, host DedicatedHostStatus) (bool, string, error) {
 	startedAt := time.Now()
+	if !canRequestHostRelease(host, false, startedAt) {
+		return false, fmt.Sprintf("waiting for Host readiness: %s", host.State), nil
+	}
+	pendingAttempted := host.State == "pending"
 	s.progress("aws_release phase=release_host host=%s", host.HostID)
 	s.progress("Attempting to release Dedicated Host %s", host.HostID)
 	err := client.ReleaseHost(ctx, host.HostID)
@@ -183,7 +211,7 @@ func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, 
 		elapsed := time.Since(startedAt)
 		retryInterval := hostReleaseRetryInterval(interval, elapsed)
 		s.progress("aws_release phase=wait_host_release host=%s", host.HostID)
-		s.progress("Dedicated Host cleanup is still in progress: host=%s state=%s elapsed=%s; retry release in %s", host.HostID, emptyStatus(host.State), roundDuration(elapsed), retryInterval)
+		s.progress("Dedicated Host cleanup is still in progress: host=%s state=%s elapsed=%s; recheck status in %s", host.HostID, emptyStatus(host.State), roundDuration(elapsed), retryInterval)
 		timer := time.NewTimer(retryInterval)
 		select {
 		case <-ctx.Done():
@@ -191,6 +219,29 @@ func (s AWSService) releaseHostWithRetry(ctx context.Context, client AWSClient, 
 			return false, fmt.Sprintf("release was attempted after EC2 termination but context ended while AWS Mac host transition was still in progress: %v", ctx.Err()), nil
 		case <-timer.C:
 		}
+		fresh, readErr := client.DescribeStatus(ctx, plan)
+		if readErr != nil {
+			return false, "", readErr
+		}
+		found := false
+		for _, candidate := range fresh.Hosts {
+			if candidate.HostID != host.HostID {
+				continue
+			}
+			if isTerminalHostState(candidate.State) {
+				return true, "", nil
+			}
+			if !managedTagsMatch(candidate.Tags, plan) {
+				return false, "", AWSSafetyError{Cause: fmt.Errorf("host ownership changed: %s", host.HostID)}
+			}
+			host = candidate
+			found = true
+			break
+		}
+		if !found || len(filterTerminalAWSStatus(fresh).Instances) > 0 || !canRequestHostRelease(host, pendingAttempted, time.Now()) {
+			continue
+		}
+		pendingAttempted = pendingAttempted || host.State == "pending"
 		err = client.ReleaseHost(ctx, host.HostID)
 		if err == nil {
 			s.progress("Dedicated Host %s is released", host.HostID)

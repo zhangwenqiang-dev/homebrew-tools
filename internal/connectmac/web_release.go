@@ -3,7 +3,6 @@ package connectmac
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 )
 
@@ -11,6 +10,10 @@ import (
 type webReleaseTarget struct {
 	Account, Region, AllocationID, HostID, InstanceID string
 	Phase                                             string
+	PendingAttempted                                  bool
+	HostState                                         string
+	WaitingSince                                      time.Time
+	WarningSent                                       bool
 }
 
 func captureReleaseTarget(plan MacPlan, status AWSStatus) (*webReleaseTarget, error) {
@@ -44,7 +47,7 @@ func captureReleaseTarget(plan MacPlan, status AWSStatus) (*webReleaseTarget, er
 }
 
 // Each scan performs at most one AWS mutation, never sleeping under the EIP lock.
-func (s AWSService) advanceRelease(ctx context.Context, profile Profile, target webReleaseTarget) (string, error) {
+func (s AWSService) advanceRelease(ctx context.Context, profile Profile, target *webReleaseTarget, checkpoint func() error) (string, error) {
 	plan, err := s.Plan(profile)
 	if err != nil {
 		return target.Phase, err
@@ -101,11 +104,16 @@ func (s AWSService) advanceRelease(ctx context.Context, profile Profile, target 
 	if target.Phase == "verify_release" {
 		return target.Phase, nil
 	}
-	if host.State == "pending" || len(host.InstanceIDs) > 0 || target.Phase == "wait_instance_termination" {
+	target.HostState = host.State
+	if target.Phase == "wait_instance_termination" || !canRequestHostRelease(host, target.PendingAttempted, time.Now()) {
 		return "wait_host_release", nil
 	}
-	if host.State != "available" {
-		return "release_host", fmt.Errorf("Host %s 状态异常: %s", host.HostID, host.State)
+	if host.State == "pending" {
+		// Persist before the call: a crash with an ambiguous AWS response must not replay it.
+		target.PendingAttempted = true
+		if err := checkpoint(); err != nil {
+			return "wait_host_release", err
+		}
 	}
 	if err := client.ReleaseHost(ctx, host.HostID); err != nil {
 		if hostReleaseTransitionInProgress(host, err) {

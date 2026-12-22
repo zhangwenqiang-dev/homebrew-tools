@@ -76,7 +76,14 @@ func (a App) scanWebRelease(ctx context.Context, configPath string, job Job) err
 	if err != nil {
 		return a.recordWebAWSLifecycleRetry(job.ID, err)
 	}
-	phase, cause := a.AWSService.advanceRelease(ctx, profile, *job.ReleaseTarget)
+	checkpoint := func() error {
+		_, err := a.JobManager.Update(job.ID, func(j Job) (Job, error) {
+			j.ReleaseTarget.PendingAttempted = true
+			return j, nil
+		})
+		return err
+	}
+	phase, cause := a.AWSService.advanceRelease(ctx, profile, job.ReleaseTarget, checkpoint)
 	if err := appendReleaseLog(job, phase, cause); err != nil {
 		return err
 	}
@@ -84,6 +91,7 @@ func (a App) scanWebRelease(ctx context.Context, configPath string, job Job) err
 		return a.recordWebAWSLifecycleRetry(job.ID, cause)
 	}
 	updated, err := a.JobManager.Update(job.ID, func(j Job) (Job, error) {
+		*j.ReleaseTarget = *job.ReleaseTarget
 		j.ReleaseTarget.Phase = phase
 		j.LifecycleError = ""
 		j.LifecycleState = JobLifecyclePending
