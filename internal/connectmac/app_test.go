@@ -8249,6 +8249,13 @@ func TestAppAWSDestroyConfirmPrintsFinalStatus(t *testing.T) {
 	app.AWSService.NewClient = func(ctx context.Context, plan MacPlan) (AWSClient, error) {
 		return fake, nil
 	}
+	guard := &fakeEIPGuard{}
+	app.AWSService.LockAWSEIP = func(context.Context, awsEIPKey) (awsEIPGuard, error) { return guard, nil }
+	if code := app.Run(context.Background(), []string{"aws", "destroy", "user@example.com", "--confirm", "--config", config}); code != 0 || !guard.state.Releasing || strings.Contains(strings.Join(fake.calls, ","), "release:h-1") {
+		t.Fatalf("first step should defer host release: code=%d calls=%v err=%s", code, fake.calls, errOut.String())
+	}
+	out.Reset()
+	fake.host = fake.status.Hosts[0]
 	if code := app.Run(context.Background(), []string{"aws", "destroy", "user@example.com", "--confirm", "--config", config}); code != 0 {
 		t.Fatalf("aws destroy confirm code = %d, err = %s", code, errOut.String())
 	}
